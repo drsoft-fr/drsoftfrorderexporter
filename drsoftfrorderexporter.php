@@ -28,6 +28,10 @@ if (file_exists($autoloadPath)) {
 
 class drsoftfrorderexporter extends Module
 {
+    public $authorEmail;
+    public $moduleGithubRepositoryUrl;
+    public $moduleGithubIssuesUrl;
+
     public function __construct()
     {
         $this->name = 'drsoftfrorderexporter';
@@ -40,6 +44,9 @@ class drsoftfrorderexporter extends Module
             'max' => _PS_VERSION_
         ];
         $this->bootstrap = true;
+        $this->authorEmail = 'contact@drsoft.fr';
+        $this->moduleGithubRepositoryUrl = 'https://github.com/drsoft-fr/drsoftfrorderexporter';
+        $this->moduleGithubIssuesUrl = 'https://github.com/drsoft-fr/drsoftfrorderexporter/issues';
 
         parent::__construct();
 
