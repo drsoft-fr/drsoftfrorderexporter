@@ -98,6 +98,31 @@ class drsoftfrorderexporter extends Module
         return parent::uninstall();
     }
 
+    public function getContent(): string
+    {
+        $output = '';
+
+        // Form processing
+        if (Tools::isSubmit('submitDrSoftFrConfiguration')) {
+            $output .= $this->processForm();
+        }
+
+        // Form display
+        $output .= $this->renderForm();
+
+        return $output;
+    }
+
+    protected function processForm(): string
+    {
+        return '';
+    }
+
+    protected function renderForm(): string
+    {
+        return '';
+    }
+
     public function isUsingNewTranslationSystem(): bool
     {
         return true;
