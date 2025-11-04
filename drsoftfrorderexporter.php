@@ -97,4 +97,9 @@ class drsoftfrorderexporter extends Module
 
         return parent::uninstall();
     }
+
+    public function isUsingNewTranslationSystem(): bool
+    {
+        return true;
+    }
 }
