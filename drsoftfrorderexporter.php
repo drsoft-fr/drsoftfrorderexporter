@@ -34,15 +34,32 @@ class drsoftfrorderexporter extends Module
         $this->author = 'drSoft.fr';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = [
-            'min' => '1.7.0.0',
+            'min' => '8.0.0',
             'max' => _PS_VERSION_
         ];
         $this->bootstrap = true;
 
         parent::__construct();
 
-        $this->displayName = $this->l('drSoft.fr Order Exporter');
-        $this->description = $this->l('Export your orders to your supplier in CSV, Excel, XML, JSON, or custom format.');
-        $this->confirmUninstall = $this->l('Are you sure you want to uninstall this module? All export data will be lost.');
+        $this->displayName = $this->trans('drSoft.fr Order Exporter');
+        $this->description = $this->trans('Export your orders to your supplier in CSV, Excel, XML, JSON, or custom format.');
+        $this->confirmUninstall = $this->trans('Are you sure you want to uninstall this module? All export data will be lost.');
+    }
+
+    /**
+     * Translate a string using PrestaShop translator
+     *
+     * @param string $id Translation key
+     * @param array $parameters Replacement parameters
+     * @param string|null $domain Translation domain
+     * @param string|null $locale Locale (null = current locale)
+     *
+     * @return string Translated string
+     */
+    public function trans($id, array $parameters = [], $domain = null, $locale = null): string
+    {
+        $domain ??= 'Modules.Drsoftfrorderexporter.Admin';
+
+        return parent::trans($id, $parameters, $domain, $locale);
     }
 }
