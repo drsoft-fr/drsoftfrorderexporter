@@ -75,6 +75,12 @@ class drsoftfrorderexporter extends Module
 
     public function install(): bool
     {
+        if (false === parent::install()) {
+            $this->_errors[] = $this->trans('An error occurred during installation.');
+
+            return false;
+        }
+
         try {
             Installer::install($this);
         } catch (Throwable $t) {
@@ -83,7 +89,7 @@ class drsoftfrorderexporter extends Module
             return false;
         }
 
-        return parent::install();
+        return true;
     }
 
     public function uninstall(): bool
