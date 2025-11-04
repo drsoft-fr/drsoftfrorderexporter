@@ -16,6 +16,7 @@
 
 use DrSoftFr\Module\OrderExporter\Enum\ConfigurationEnum;
 use DrSoftFr\Module\OrderExporter\Install\Installer;
+use PrestaShop\PrestaShop\Core\Grid\Column\Type\Common\DataColumn;
 
 if (!defined('_PS_VERSION_') || !defined('_CAN_LOAD_FILES_')) {
     exit;
@@ -456,6 +457,42 @@ class drsoftfrorderexporter extends Module
         }
 
         return $values;
+    }
+
+    /**
+     * Hook to modify the command grid (PS 1.7.7+)
+     */
+    public function hookActionOrderGridDefinitionModifier(array $params): void
+    {
+        $definition = $params['definition'];
+
+        // Addition of the column “drSoft.fr export status”
+        $column = new DataColumn('drsoft_fr_export_status');
+        $column->setName($this->trans('Export Status'));
+        $column->setOptions([
+            'field' => 'drsoft_fr_export_status',
+        ]);
+
+        $definition->getColumns()->addAfter('payment', $column);
+    }
+
+    /**
+     * Hook for adding data to the command grid (PS 1.7.7+)
+     */
+    public function hookActionOrderGridQueryBuilderModifier(array $params): void
+    {
+        $searchQueryBuilder = $params['search_query_builder'];
+
+        $searchQueryBuilder->addSelect(
+            'IF(dfes.export_status IS NULL, "not_sent", dfes.export_status) AS drsoft_fr_export_status'
+        );
+
+        $searchQueryBuilder->leftJoin(
+            'o',
+            _DB_PREFIX_ . 'drsoft_fr_order_exporter_order_export',
+            'dfes',
+            'dfes.id_order = o.id_order'
+        );
     }
 
     public function isUsingNewTranslationSystem(): bool
