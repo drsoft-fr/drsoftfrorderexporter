@@ -14,6 +14,8 @@
  * @license   http://opensource.org/licenses/afl-3.0.php  Academic Free License (AFL 3.0)
  */
 
+use DrSoftFr\Module\OrderExporter\Install\Installer;
+
 if (!defined('_PS_VERSION_') || !defined('_CAN_LOAD_FILES_')) {
     exit;
 }
@@ -61,5 +63,31 @@ class drsoftfrorderexporter extends Module
         $domain ??= 'Modules.Drsoftfrorderexporter.Admin';
 
         return parent::trans($id, $parameters, $domain, $locale);
+    }
+
+    public function install(): bool
+    {
+        try {
+            Installer::install($this);
+        } catch (Throwable $t) {
+            $this->_errors[] = $t->getMessage();
+
+            return false;
+        }
+
+        return parent::install();
+    }
+
+    public function uninstall(): bool
+    {
+        try {
+            Installer::uninstall();
+        } catch (Throwable $t) {
+            $this->_errors[] = $t->getMessage();
+
+            return false;
+        }
+
+        return parent::uninstall();
     }
 }
