@@ -14,6 +14,7 @@
  * @license   http://opensource.org/licenses/afl-3.0.php  Academic Free License (AFL 3.0)
  */
 
+use DrSoftFr\Module\OrderExporter\Enum\ConfigurationEnum;
 use DrSoftFr\Module\OrderExporter\Install\Installer;
 
 if (!defined('_PS_VERSION_') || !defined('_CAN_LOAD_FILES_')) {
@@ -102,12 +103,10 @@ class drsoftfrorderexporter extends Module
     {
         $output = '';
 
-        // Form processing
         if (Tools::isSubmit('submitDrSoftFrConfiguration')) {
             $output .= $this->processForm();
         }
 
-        // Form display
         $output .= $this->renderForm();
 
         return $output;
@@ -115,12 +114,342 @@ class drsoftfrorderexporter extends Module
 
     protected function processForm(): string
     {
-        return '';
+        foreach (ConfigurationEnum::cases() as $case) {
+            // Bool management
+            if (in_array(
+                $case->name,
+                [
+                    'DRSOFT_FR_AUTO_MARK_EXPORTED',
+                    'DRSOFT_FR_PREVENT_DUPLICATE_EXPORT',
+                    'DRSOFT_FR_ENABLE_LOGS',
+                    'DRSOFT_FR_DELETE_DATA_ON_UNINSTALL',
+                    'DRSOFT_FR_FTP_SSL',
+                    'DRSOFT_FR_CRON_ENABLED',
+                ],
+                true
+            )) {
+                Configuration::updateValue($case->name, (bool)Tools::getValue($case->name));
+
+                continue;
+            }
+
+            // Order status management
+            if ($case->name === 'DRSOFT_FR_ORDER_STATES_FILTER') {
+                // Status filters - Checkbox retrieval
+                $orderStates = [];
+                $allOrderStates = OrderState::getOrderStates($this->context->language->id);
+
+                foreach ($allOrderStates as $state) {
+                    // For each status, check whether the checkbox is checked.
+                    if (Tools::getValue('DRSOFT_FR_ORDER_STATES_' . $state['id_order_state'])) {
+                        $orderStates[] = (int)$state['id_order_state'];
+                    }
+                }
+
+                Configuration::updateValue($case->name, json_encode($orderStates));
+
+                continue;
+            }
+
+            // FTP/SFTP Password Configuration
+            if ($case->name === 'DRSOFT_FR_FTP_PASS') {
+                if (!Tools::getValue($case->name)) {
+                    continue;
+                }
+            }
+
+            Configuration::updateValue($case->name, Tools::getValue($case->name));
+        }
+
+        return $this->displayConfirmation($this->trans('Configuration successfully saved.'));
     }
 
     protected function renderForm(): string
     {
-        return '';
+        $helper = new HelperForm();
+
+        $helper->show_toolbar = false;
+        $helper->table = $this->table;
+        $helper->module = $this;
+        $helper->default_form_language = $this->context->language->id;
+        $helper->allow_employee_form_lang = Configuration::get('PS_BO_ALLOW_EMPLOYEE_FORM_LANG') ? Configuration::get('PS_BO_ALLOW_EMPLOYEE_FORM_LANG') : 0;
+
+        $helper->identifier = $this->identifier;
+        $helper->submit_action = 'submitDrSoftFrConfiguration';
+        $helper->currentIndex = $this->context->link->getAdminLink('AdminModules', false)
+            . '&configure=' . $this->name . '&tab_module=' . $this->tab . '&module_name=' . $this->name;
+        $helper->token = Tools::getAdminTokenLite('AdminModules');
+
+        $helper->tpl_vars = [
+            'uri' => $this->getPathUri(),
+            'fields_value' => $this->getFieldsValue(),
+            'languages' => $this->context->controller->getLanguages(),
+            'id_language' => $this->context->language->id,
+        ];
+
+        return $helper->generateForm([$this->getForm()]);
+    }
+
+    protected function getForm(): array
+    {
+        $orderStates = OrderState::getOrderStates($this->context->language->id);
+        $orderStatesOptions = [];
+        foreach ($orderStates as $state) {
+            $orderStatesOptions[] = [
+                'id' => $state['id_order_state'],
+                'name' => $state['name'],
+            ];
+        }
+
+        return [
+            'form' => [
+                'legend' => [
+                    'title' => $this->trans('Configuration drSoft.fr Order Exporter'),
+                    'icon' => 'icon-cogs',
+                ],
+                'input' => [
+                    // Section: General settings
+                    [
+                        'type' => 'html',
+                        'name' => '',
+                        'html_content' => '<h3>' . $this->trans('General settings') . '</h3><hr>',
+                    ],
+                    [
+                        'type' => 'select',
+                        'label' => $this->trans('Default export format'),
+                        'name' => 'DRSOFT_FR_DEFAULT_EXPORT_FORMAT',
+                        'options' => [
+                            'query' => [
+                                ['id' => 'csv', 'name' => 'CSV'],
+                                ['id' => 'excel', 'name' => 'Excel (XLSX)'],
+                                ['id' => 'xml', 'name' => 'XML'],
+                                ['id' => 'json', 'name' => 'JSON'],
+                                ['id' => 'template', 'name' => $this->trans('Custom template')],
+                            ],
+                            'id' => 'id',
+                            'name' => 'name',
+                        ],
+                    ],
+                    [
+                        'type' => 'select',
+                        'label' => $this->trans('Default transmission method'),
+                        'name' => 'DRSOFT_FR_DEFAULT_EXPORT_METHOD',
+                        'options' => [
+                            'query' => [
+                                ['id' => 'download', 'name' => $this->trans('Manual download')],
+                                ['id' => 'email', 'name' => $this->trans('Send by email')],
+                                ['id' => 'ftp', 'name' => $this->trans('FTP/SFTP upload')],
+                                ['id' => 'webhook', 'name' => $this->trans('Webhook/API')],
+                            ],
+                            'id' => 'id',
+                            'name' => 'name',
+                        ],
+                    ],
+                    [
+                        'type' => 'switch',
+                        'label' => $this->trans('Automatically mark exported orders'),
+                        'name' => 'DRSOFT_FR_AUTO_MARK_EXPORTED',
+                        'is_bool' => true,
+                        'values' => [
+                            ['id' => 'active_on', 'value' => 1, 'label' => $this->trans('Yes')],
+                            ['id' => 'active_off', 'value' => 0, 'label' => $this->trans('No')],
+                        ],
+                    ],
+                    [
+                        'type' => 'switch',
+                        'label' => $this->trans('Prevent duplicate exports'),
+                        'name' => 'DRSOFT_FR_PREVENT_DUPLICATE_EXPORT',
+                        'desc' => $this->trans('Display a warning before re-exporting an order that has already been exported.'),
+                        'is_bool' => true,
+                        'values' => [
+                            ['id' => 'active_on', 'value' => 1, 'label' => $this->trans('Yes')],
+                            ['id' => 'active_off', 'value' => 0, 'label' => $this->trans('No')],
+                        ],
+                    ],
+                    [
+                        'type' => 'switch',
+                        'label' => $this->trans('Enable detailed logs'),
+                        'name' => 'DRSOFT_FR_ENABLE_LOGS',
+                        'is_bool' => true,
+                        'values' => [
+                            ['id' => 'active_on', 'value' => 1, 'label' => $this->trans('Yes')],
+                            ['id' => 'active_off', 'value' => 0, 'label' => $this->trans('No')],
+                        ],
+                    ],
+                    [
+                        'type' => 'checkbox',
+                        'label' => $this->trans('Filter by order status'),
+                        'name' => 'DRSOFT_FR_ORDER_STATES',
+                        'desc' => $this->trans('Select the order statuses that can be exported (leave blank for all).'),
+                        'values' => [
+                            'query' => $orderStatesOptions,
+                            'id' => 'id',
+                            'name' => 'name',
+                        ],
+                    ],
+
+                    // Section: FTP/SFTP Configuration
+                    [
+                        'type' => 'html',
+                        'name' => '',
+                        'html_content' => '<h3>' . $this->trans('FTP/SFTP Configuration') . '</h3><hr>',
+                    ],
+                    [
+                        'type' => 'text',
+                        'label' => $this->trans('FTP host'),
+                        'name' => 'DRSOFT_FR_FTP_HOST',
+                        'placeholder' => 'ftp.example.com',
+                    ],
+                    [
+                        'type' => 'text',
+                        'label' => $this->trans('FTP port'),
+                        'name' => 'DRSOFT_FR_FTP_PORT',
+                        'placeholder' => '21',
+                    ],
+                    [
+                        'type' => 'text',
+                        'label' => $this->trans('FTP user'),
+                        'name' => 'DRSOFT_FR_FTP_USER',
+                    ],
+                    [
+                        'type' => 'password',
+                        'label' => $this->trans('FTP password'),
+                        'name' => 'DRSOFT_FR_FTP_PASS',
+                        'desc' => $this->trans('Leave blank to keep unchanged.'),
+                    ],
+                    [
+                        'type' => 'text',
+                        'label' => $this->trans('FTP upload path'),
+                        'name' => 'DRSOFT_FR_FTP_PATH',
+                        'placeholder' => '/exports/',
+                    ],
+                    [
+                        'type' => 'switch',
+                        'label' => $this->trans('Use SFTP (SSL/TLS)'),
+                        'name' => 'DRSOFT_FR_FTP_SSL',
+                        'is_bool' => true,
+                        'values' => [
+                            ['id' => 'active_on', 'value' => 1, 'label' => $this->trans('Yes')],
+                            ['id' => 'active_off', 'value' => 0, 'label' => $this->trans('No')],
+                        ],
+                    ],
+
+                    // Section: Email Configuration
+                    [
+                        'type' => 'html',
+                        'name' => '',
+                        'html_content' => '<h3>' . $this->trans('Email Configuration') . '</h3><hr>',
+                    ],
+                    [
+                        'type' => 'text',
+                        'label' => $this->trans("Recipient's email address"),
+                        'name' => 'DRSOFT_FR_EMAIL_RECIPIENT',
+                        'placeholder' => 'export@yoursupplier.com',
+                    ],
+
+                    // Section: Webhook Configuration
+                    [
+                        'type' => 'html',
+                        'name' => '',
+                        'html_content' => '<h3>' . $this->trans('Webhook/API Configuration') . '</h3><hr>',
+                    ],
+                    [
+                        'type' => 'text',
+                        'label' => $this->trans('Webhook URL'),
+                        'name' => 'DRSOFT_FR_WEBHOOK_URL',
+                        'placeholder' => 'https://api.yoursupplier.com/orders',
+                    ],
+                    [
+                        'type' => 'select',
+                        'label' => $this->trans('HTTP method'),
+                        'name' => 'DRSOFT_FR_WEBHOOK_METHOD',
+                        'options' => [
+                            'query' => [
+                                ['id' => 'POST', 'name' => 'POST'],
+                                ['id' => 'PUT', 'name' => 'PUT'],
+                                ['id' => 'PATCH', 'name' => 'PATCH'],
+                            ],
+                            'id' => 'id',
+                            'name' => 'name',
+                        ],
+                    ],
+
+                    // Section: CRON
+                    [
+                        'type' => 'html',
+                        'name' => '',
+                        'html_content' => '<h3>' . $this->trans('Automatic export (CRON)') . '</h3><hr>',
+                    ],
+                    [
+                        'type' => 'switch',
+                        'label' => $this->trans('Enable automatic export'),
+                        'name' => 'DRSOFT_FR_CRON_ENABLED',
+                        'desc' => $this->trans('CRON URL: ') . $this->context->link->getModuleLink($this->name, 'cron', ['token' => Tools::encrypt($this->name)]),
+                        'is_bool' => true,
+                        'values' => [
+                            ['id' => 'active_on', 'value' => 1, 'label' => $this->trans('Yes')],
+                            ['id' => 'active_off', 'value' => 0, 'label' => $this->trans('No')],
+                        ],
+                    ],
+                    [
+                        'type' => 'select',
+                        'label' => $this->trans('Frequency'),
+                        'name' => 'DRSOFT_FR_CRON_FREQUENCY',
+                        'options' => [
+                            'query' => [
+                                ['id' => 'hourly', 'name' => $this->trans('Every hour')],
+                                ['id' => 'daily', 'name' => $this->trans('Daily')],
+                                ['id' => 'weekly', 'name' => $this->trans('Weekly')],
+                            ],
+                            'id' => 'id',
+                            'name' => 'name',
+                        ],
+                    ],
+
+                    // Section: Data
+                    [
+                        'type' => 'html',
+                        'name' => '',
+                        'html_content' => '<h3>' . $this->trans('Data management') . '</h3><hr>',
+                    ],
+                    [
+                        'type' => 'switch',
+                        'label' => $this->trans('Delete data upon uninstallation'),
+                        'name' => 'DRSOFT_FR_DELETE_DATA_ON_UNINSTALL',
+                        'desc' => $this->trans('WARNING: This will delete all export data and history.'),
+                        'is_bool' => true,
+                        'values' => [
+                            ['id' => 'active_on', 'value' => 1, 'label' => $this->trans('Yes')],
+                            ['id' => 'active_off', 'value' => 0, 'label' => $this->trans('No')],
+                        ],
+                    ],
+                ],
+                'submit' => [
+                    'title' => $this->trans('Save', [], 'Admin.Actions'),
+                ],
+            ],
+        ];
+    }
+
+    protected function getFieldsValue(): array
+    {
+        $values = [];
+
+        foreach (ConfigurationEnum::cases() as $case) {
+            // Order status management
+            if ($case->name === 'DRSOFT_FR_ORDER_STATES_FILTER') {
+                $orderStatesFilter = json_decode(Configuration::get($case->name), true) ?: [];
+                foreach ($orderStatesFilter as $stateId) {
+                    $values['DRSOFT_FR_ORDER_STATES_' . $stateId] = true;
+                }
+
+                continue;
+            }
+
+            $values[$case->name] = Configuration::get($case->name);
+        }
+
+        return $values;
     }
 
     public function isUsingNewTranslationSystem(): bool
