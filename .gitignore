@@ -48,4 +48,5 @@ exports/*.json
 # Backups
 backup/
 *.sql
+!src/Install/Resources/sql/*.sql
 *.zip
