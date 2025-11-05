@@ -28,6 +28,9 @@ if (file_exists($autoloadPath)) {
     require_once $autoloadPath;
 }
 
+require_once dirname(__FILE__) . '/classes/DrSoftFrExportHistory.php';
+require_once dirname(__FILE__) . '/classes/DrSoftFrOrderStatus.php';
+
 class drsoftfrorderexporter extends Module
 {
     public $authorEmail;
@@ -493,6 +496,84 @@ class drsoftfrorderexporter extends Module
             'dfes',
             'dfes.id_order = o.id_order'
         );
+    }
+
+    /**
+     * Hook for loading CSS and JS assets
+     */
+    public function hookActionAdminControllerSetMedia(array $params): void
+    {
+        // Load only on order pages
+        if (
+            $this->context->controller->php_self !== 'AdminOrders' &&
+            get_class($this->context->controller) !== 'AdminOrdersController'
+        ) {
+            return;
+        }
+
+        $this->context->controller->addCSS($this->_path . 'views/css/admin.css');
+        $this->context->controller->addJS($this->_path . 'views/js/admin.js');
+    }
+
+    /**
+     * Hook to display the bulk export modal in the order list
+     */
+    public function hookDisplayAdminAfterHeader(array $params): string
+    {
+        if (
+            $this->context->controller->php_self !== 'AdminOrders' &&
+            get_class($this->context->controller) !== 'AdminOrdersController'
+        ) {
+
+            return '';
+        }
+
+        // Display only on the order list page
+        if (Tools::getValue('id_order') || Tools::getValue('orderId')) {
+            return '';
+        }
+
+        $this->context->smarty->assign([
+            'link' => $this->context->link,
+            'module_dir' => $this->_path,
+        ]);
+
+        return $this->display(__FILE__, 'views/templates/admin/bulk_actions.tpl');
+    }
+
+    /**
+     * Hook to display the export panel in the sidebar of the order page (PS 8.x+)
+     */
+    public function hookDisplayAdminOrderSide(array $params): string
+    {
+        $orderId = null;
+
+        if (isset($params['id_order'])) {
+            $orderId = (int)$params['id_order'];
+        } elseif (isset($params['orderId'])) {
+            $orderId = (int)$params['orderId'];
+        } elseif (Tools::getValue('orderId')) {
+            $orderId = (int)Tools::getValue('orderId');
+        } elseif (Tools::getValue('id_order')) {
+            $orderId = (int)Tools::getValue('id_order');
+        }
+
+        if (!$orderId) {
+            return '';
+        }
+
+        $exportStatus = DrSoftFrOrderStatus::getOrderExportStatus($orderId);
+        $exportHistory = DrSoftFrExportHistory::getOrderHistory($orderId);
+
+        $this->context->smarty->assign([
+            'export_status' => $exportStatus,
+            'export_history' => $exportHistory,
+            'module_dir' => $this->_path,
+            'id_order' => $orderId,
+            'link' => $this->context->link,
+        ]);
+
+        return $this->display(__FILE__, 'views/templates/admin/order_export_button.tpl');
     }
 
     public function isUsingNewTranslationSystem(): bool
