@@ -1,0 +1,140 @@
+/**
+ * 2007-2025 PrestaShop
+ *
+ * NOTICE OF LICENSE
+ *
+ * This source file is subject to the Academic Free License (AFL 3.0)
+ *
+ * @author    drSoft.fr <contact@drsoft.fr>
+ * @copyright 2007-2025 drSoft.fr
+ * @license   http://opensource.org/licenses/afl-3.0.php  Academic Free License (AFL 3.0)
+ */
+
+/* Panel Export drSoft.fr Order Exporter */
+#drsoft-fr-export-panel {
+    margin-top: 20px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+#drsoft-fr-export-panel .card-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+#drsoft-fr-export-panel .card-header-title {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    font-size: 18px;
+}
+
+#drsoft-fr-export-panel .card-header-title .material-icons {
+    margin-right: 10px;
+}
+
+/* Boutons */
+#drsoft-fr-export-btn,
+#drsoft-fr-reset-status-btn,
+#drsoft-fr-bulk-export-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+#drsoft-fr-export-btn .material-icons,
+#drsoft-fr-reset-status-btn .material-icons,
+#drsoft-fr-bulk-export-trigger .material-icons {
+    font-size: 18px;
+}
+
+.btn-group-block {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.btn-group-block button {
+    flex: 1;
+}
+
+/* Tableau historique */
+#drsoft-fr-export-panel .table-responsive {
+    margin-top: 15px;
+}
+
+#drsoft-fr-export-panel table {
+    margin-bottom: 0;
+}
+
+#drsoft-fr-export-panel table thead {
+    background-color: #f8f9fa;
+}
+
+#drsoft-fr-export-panel table thead th {
+    font-weight: 600;
+    border-bottom: 2px solid #dee2e6;
+}
+
+#drsoft-fr-export-panel table tbody tr:hover {
+    background-color: #f8f9fa;
+}
+
+/* Modal */
+#drsoftfrExportModal .modal-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+#drsoftfrExportModal .modal-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#drsoftfrExportModal .modal-title .material-icons {
+    font-size: 24px;
+}
+
+#drsoftfrExportModal .alert-info {
+    background-color: #d1ecf1;
+    border-color: #bee5eb;
+    color: #0c5460;
+}
+
+#drsoftfrExportModal .progress {
+    height: 30px;
+    margin-top: 15px;
+}
+
+#drsoftfrExportModal .progress-bar {
+    line-height: 30px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .btn-group-block {
+        flex-direction: column;
+    }
+
+    .btn-group-block button {
+        width: 100%;
+        margin-bottom: 10px;
+    }
+
+    #drsoft-fr-export-panel .table-responsive {
+        font-size: 12px;
+    }
+}
+
+/* Animation de chargement */
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.drsoft-fr-loading .material-icons {
+    animation: spin 1s linear infinite;
+}
+

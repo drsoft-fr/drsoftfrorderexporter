@@ -71,31 +71,6 @@
     </div>
 </div>
 
-<style>
-    .drsoft-fr-export-status-badge {
-        display: inline-block;
-        padding: 3px 8px;
-        border-radius: 3px;
-        font-size: 11px;
-        font-weight: bold;
-    }
-
-    .drsoft-fr-status-sent {
-        background-color: #28a745;
-        color: white;
-    }
-
-    .drsoft-fr-status-not-sent {
-        background-color: #ffc107;
-        color: #212529;
-    }
-
-    .drsoft-fr-status-error {
-        background-color: #dc3545;
-        color: white;
-    }
-</style>
-
 <!-- Button visible directly in the HTML -->
 <div id="drsoft-fr-bulk-actions-container" style="position: fixed; top: 100px; right: 20px; z-index: 9999;">
     <button type="button" class="btn btn-primary" id="drsoft-fr-bulk-export-trigger" disabled>
