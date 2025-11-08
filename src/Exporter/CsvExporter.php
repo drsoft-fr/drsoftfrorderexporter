@@ -17,6 +17,7 @@ namespace DrSoftFr\Module\OrderExporter\Exporter;
 
 use Configuration;
 use DrSoftFr\Module\OrderExporter\Enum\CsvColumnEnum;
+use Exception;
 use PrestaShopLogger;
 
 if (!defined('_PS_VERSION_')) {
@@ -101,22 +102,22 @@ final class CsvExporter
             CsvColumnEnum::PRODUCT_SUPPLIER_REFERENCE => $product['supplier_reference'],
             CsvColumnEnum::PRODUCT_NAME => $product['name'],
             CsvColumnEnum::PRODUCT_QUANTITY => $product['quantity'],
-            CsvColumnEnum::PRODUCT_PRICE_TAX_EXCL => number_format($product['price_tax_excl'], 2, '.', ''),
-            CsvColumnEnum::PRODUCT_PRICE_TAX_INCL => number_format($product['price_tax_incl'], 2, '.', ''),
-            CsvColumnEnum::PRODUCT_TOTAL_TAX_EXCL => number_format($product['total_price_tax_excl'], 2, '.', ''),
-            CsvColumnEnum::PRODUCT_TOTAL_TAX_INCL => number_format($product['total_price_tax_incl'], 2, '.', ''),
-            CsvColumnEnum::PRODUCT_TAX_RATE => number_format($product['tax_rate'], 2, '.', ''),
+            CsvColumnEnum::PRODUCT_PRICE_TAX_EXCL => number_format((int)$product['price_tax_excl'], 2, '.', ''),
+            CsvColumnEnum::PRODUCT_PRICE_TAX_INCL => number_format((int)$product['price_tax_incl'], 2, '.', ''),
+            CsvColumnEnum::PRODUCT_TOTAL_TAX_EXCL => number_format((int)$product['total_price_tax_excl'], 2, '.', ''),
+            CsvColumnEnum::PRODUCT_TOTAL_TAX_INCL => number_format((int)$product['total_price_tax_incl'], 2, '.', ''),
+            CsvColumnEnum::PRODUCT_TAX_RATE => number_format((int)$product['tax_rate'], 2, '.', ''),
 
             // Carrier and payment
             CsvColumnEnum::CARRIER_NAME => $orderData['carrier']['name'],
             CsvColumnEnum::PAYMENT_METHOD => $orderData['order']['payment'],
 
             // Totals
-            CsvColumnEnum::TOTAL_PAID_TAX_EXCL => number_format($orderData['order']['total_paid_tax_excl'], 2, '.', ''),
-            CsvColumnEnum::TOTAL_PAID_TAX_INCL => number_format($orderData['order']['total_paid_tax_incl'], 2, '.', ''),
-            CsvColumnEnum::TOTAL_SHIPPING_TAX_EXCL => number_format($orderData['order']['total_shipping_tax_excl'], 2, '.', ''),
-            CsvColumnEnum::TOTAL_SHIPPING_TAX_INCL => number_format($orderData['order']['total_shipping_tax_incl'], 2, '.', ''),
-            CsvColumnEnum::TOTAL_DISCOUNTS => number_format($orderData['order']['total_discounts'], 2, '.', ''),
+            CsvColumnEnum::TOTAL_PAID_TAX_EXCL => number_format((int)$orderData['order']['total_paid_tax_excl'], 2, '.', ''),
+            CsvColumnEnum::TOTAL_PAID_TAX_INCL => number_format((int)$orderData['order']['total_paid_tax_incl'], 2, '.', ''),
+            CsvColumnEnum::TOTAL_SHIPPING_TAX_EXCL => number_format((int)$orderData['order']['total_shipping_tax_excl'], 2, '.', ''),
+            CsvColumnEnum::TOTAL_SHIPPING_TAX_INCL => number_format((int)$orderData['order']['total_shipping_tax_incl'], 2, '.', ''),
+            CsvColumnEnum::TOTAL_DISCOUNTS => number_format((int)$orderData['order']['total_discounts'], 2, '.', ''),
         };
     }
 
