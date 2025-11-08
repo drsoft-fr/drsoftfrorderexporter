@@ -11,10 +11,13 @@
  * @license   http://opensource.org/licenses/afl-3.0.php  Academic Free License (AFL 3.0)
  */
 
+declare(strict_types=1);
+
 namespace DrSoftFr\Module\OrderExporter\Exporter;
 
 use Configuration;
 use DOMDocument;
+use DrSoftFr\Module\OrderExporter\Enum\ExportFieldEnum;
 use Exception;
 use PrestaShopLogger;
 use SimpleXMLElement;
@@ -23,93 +26,148 @@ if (!defined('_PS_VERSION_')) {
     exit;
 }
 
+/**
+ * XML Exporter for order data
+ * Exports orders to XML format with customizable nodes
+ */
 final class XmlExporter
 {
+    /**
+     * Get available nodes mapping [key => label]
+     *
+     * @return array<string, string>
+     */
+    protected function getAvailableNodes(): array
+    {
+        return ExportFieldEnum::toArray(true); // true = include metadata (XML)
+    }
+
+    /**
+     * Get node value from order data using ExportFieldEnum
+     *
+     * @param ExportFieldEnum|string $node Node enum or string key
+     * @param array $orderData Order data array
+     * @param array|null $product Product data array (optional, for product nodes)
+     *
+     * @return string|int|float Node value
+     */
+    protected function getNodeValue(
+        ExportFieldEnum|string $node,
+        array $orderData,
+        ?array $product = null
+    ): string|int|float {
+        // Convert string to enum if needed
+        if (is_string($node)) {
+            $node = ExportFieldEnum::tryFrom($node);
+            if (!$node) {
+                return '';
+            }
+        }
+
+        return match ($node) {
+            // Metadata nodes
+            ExportFieldEnum::METADATA_EXPORT_DATE => date('Y-m-d H:i:s'),
+            ExportFieldEnum::METADATA_ORDERS_COUNT => 0, // This will be set separately
+            ExportFieldEnum::METADATA_SHOP_NAME => Configuration::get('PS_SHOP_NAME'),
+
+            // Order nodes
+            ExportFieldEnum::ORDER_ID => $orderData['order']['id'],
+            ExportFieldEnum::ORDER_REFERENCE => $orderData['order']['reference'],
+            ExportFieldEnum::ORDER_DATE => $orderData['order']['date_add'],
+            ExportFieldEnum::ORDER_STATE => $orderData['order_state']['name'],
+            ExportFieldEnum::ORDER_NOTE => $orderData['order']['note'],
+            ExportFieldEnum::TOTAL_PAID_TAX_EXCL => $orderData['order']['total_paid_tax_excl'],
+            ExportFieldEnum::TOTAL_PAID_TAX_INCL => $orderData['order']['total_paid_tax_incl'],
+            ExportFieldEnum::TOTAL_SHIPPING_TAX_EXCL => $orderData['order']['total_shipping_tax_excl'],
+            ExportFieldEnum::TOTAL_SHIPPING_TAX_INCL => $orderData['order']['total_shipping_tax_incl'],
+            ExportFieldEnum::TOTAL_DISCOUNTS => $orderData['order']['total_discounts'],
+            ExportFieldEnum::PAYMENT_METHOD => $orderData['order']['payment'],
+
+            // Customer nodes
+            ExportFieldEnum::CUSTOMER_EMAIL => $orderData['customer']['email'],
+            ExportFieldEnum::CUSTOMER_FIRSTNAME => $orderData['customer']['firstname'],
+            ExportFieldEnum::CUSTOMER_LASTNAME => $orderData['customer']['lastname'],
+            ExportFieldEnum::CUSTOMER_COMPANY => $orderData['customer']['company'],
+
+            // Delivery address nodes
+            ExportFieldEnum::DELIVERY_COMPANY => $orderData['address_delivery']['company'],
+            ExportFieldEnum::DELIVERY_FIRSTNAME => $orderData['address_delivery']['firstname'],
+            ExportFieldEnum::DELIVERY_LASTNAME => $orderData['address_delivery']['lastname'],
+            ExportFieldEnum::DELIVERY_ADDRESS1 => $orderData['address_delivery']['address1'],
+            ExportFieldEnum::DELIVERY_ADDRESS2 => $orderData['address_delivery']['address2'],
+            ExportFieldEnum::DELIVERY_POSTCODE => $orderData['address_delivery']['postcode'],
+            ExportFieldEnum::DELIVERY_CITY => $orderData['address_delivery']['city'],
+            ExportFieldEnum::DELIVERY_COUNTRY => $orderData['address_delivery']['country'],
+            ExportFieldEnum::DELIVERY_COUNTRY_ISO => $orderData['address_delivery']['country_iso'],
+            ExportFieldEnum::DELIVERY_PHONE => $orderData['address_delivery']['phone'],
+            ExportFieldEnum::DELIVERY_PHONE_MOBILE => $orderData['address_delivery']['phone_mobile'],
+
+            // Invoice address nodes
+            ExportFieldEnum::INVOICE_COMPANY => $orderData['address_invoice']['company'],
+            ExportFieldEnum::INVOICE_FIRSTNAME => $orderData['address_invoice']['firstname'],
+            ExportFieldEnum::INVOICE_LASTNAME => $orderData['address_invoice']['lastname'],
+            ExportFieldEnum::INVOICE_ADDRESS1 => $orderData['address_invoice']['address1'],
+            ExportFieldEnum::INVOICE_ADDRESS2 => $orderData['address_invoice']['address2'],
+            ExportFieldEnum::INVOICE_POSTCODE => $orderData['address_invoice']['postcode'],
+            ExportFieldEnum::INVOICE_CITY => $orderData['address_invoice']['city'],
+            ExportFieldEnum::INVOICE_COUNTRY => $orderData['address_invoice']['country'],
+            ExportFieldEnum::INVOICE_COUNTRY_ISO => $orderData['address_invoice']['country_iso'],
+            ExportFieldEnum::INVOICE_PHONE => $orderData['address_invoice']['phone'],
+            ExportFieldEnum::INVOICE_PHONE_MOBILE => $orderData['address_invoice']['phone_mobile'],
+
+            // Carrier nodes
+            ExportFieldEnum::CARRIER_NAME => $orderData['carrier']['name'],
+
+            // Product nodes (require $product to be set)
+            ExportFieldEnum::PRODUCT_REFERENCE => $product['reference'] ?? '',
+            ExportFieldEnum::PRODUCT_EAN13 => $product['ean13'] ?? '',
+            ExportFieldEnum::PRODUCT_SUPPLIER_REFERENCE => $product['supplier_reference'] ?? '',
+            ExportFieldEnum::PRODUCT_NAME => $product['name'] ?? '',
+            ExportFieldEnum::PRODUCT_QUANTITY => $product['quantity'] ?? 0,
+            ExportFieldEnum::PRODUCT_PRICE_TAX_EXCL => $product['price_tax_excl'] ?? 0,
+            ExportFieldEnum::PRODUCT_PRICE_TAX_INCL => $product['price_tax_incl'] ?? 0,
+            ExportFieldEnum::PRODUCT_TOTAL_TAX_EXCL => $product['total_price_tax_excl'] ?? 0,
+            ExportFieldEnum::PRODUCT_TOTAL_TAX_INCL => $product['total_price_tax_incl'] ?? 0,
+            ExportFieldEnum::PRODUCT_TAX_RATE => $product['tax_rate'] ?? 0,
+        };
+    }
+
+    /**
+     * Export orders data to XML file
+     *
+     * Options:
+     * - 'nodes': array of node keys to export (e.g., ['order_id', 'customer_email'])
+     *            If not set, all nodes are exported
+     * - 'include_metadata': bool - Include metadata section (default: true)
+     * - 'root_element': string - Root element name (default: 'drsoft_fr_order_exporter')
+     *
+     * @param array $ordersData Orders data array
+     * @param string $filepath Output file path
+     * @param array $options Export options
+     *
+     * @return bool True on success, false on failure
+     */
     public function export(array $ordersData, string $filepath, array $options = []): bool
     {
         try {
-            $xml = new SimpleXMLElement('<?xml version="1.0" encoding="UTF-8"?><drsoft_fr_order_exporter></drsoft_fr_order_exporter>');
+            // Root element
+            $rootElement = $options['root_element'] ?? 'drsoft_fr_order_exporter';
+            $xml = new SimpleXMLElement('<?xml version="1.0" encoding="UTF-8"?><' . $rootElement . '></' . $rootElement . '>');
 
-            // Metadata
-            $metadata = $xml->addChild('metadata');
-            $metadata->addChild('export_date', date('Y-m-d H:i:s'));
-            $metadata->addChild('orders_count', count($ordersData));
-            $metadata->addChild('shop_name', Configuration::get('PS_SHOP_NAME'));
+            // Determine which nodes to export
+            $selectedNodes = $this->getSelectedNodes($options);
+
+            // Metadata (if enabled)
+            $includeMetadata = $options['include_metadata'] ?? true;
+            if ($includeMetadata) {
+                $this->addMetadata($xml, $ordersData, $selectedNodes);
+            }
 
             // Orders
             $orders = $xml->addChild('orders');
 
             foreach ($ordersData as $orderData) {
-                $order = $orders->addChild('order');
-
-                // Order information
-                $orderInfo = $order->addChild('order_info');
-                $this->addChildWithCData($orderInfo, 'id', $orderData['order']['id']);
-                $this->addChildWithCData($orderInfo, 'reference', $orderData['order']['reference']);
-                $this->addChildWithCData($orderInfo, 'date_add', $orderData['order']['date_add']);
-                $this->addChildWithCData($orderInfo, 'status', $orderData['order_state']['name']);
-                $orderInfo->addChild('total_paid_tax_excl', $orderData['order']['total_paid_tax_excl']);
-                $orderInfo->addChild('total_paid_tax_incl', $orderData['order']['total_paid_tax_incl']);
-                $orderInfo->addChild('total_shipping_tax_excl', $orderData['order']['total_shipping_tax_excl']);
-                $orderInfo->addChild('total_shipping_tax_incl', $orderData['order']['total_shipping_tax_incl']);
-                $orderInfo->addChild('total_discounts', $orderData['order']['total_discounts']);
-                $this->addChildWithCData($orderInfo, 'payment', $orderData['order']['payment']);
-                $this->addChildWithCData($orderInfo, 'note', $orderData['order']['note']);
-
-                // Customer
-                $customer = $order->addChild('customer');
-                $this->addChildWithCData($customer, 'email', $orderData['customer']['email']);
-                $this->addChildWithCData($customer, 'firstname', $orderData['customer']['firstname']);
-                $this->addChildWithCData($customer, 'lastname', $orderData['customer']['lastname']);
-                $this->addChildWithCData($customer, 'company', $orderData['customer']['company']);
-
-                // Delivery address
-                $delivery = $order->addChild('address_delivery');
-                $this->addChildWithCData($delivery, 'company', $orderData['address_delivery']['company']);
-                $this->addChildWithCData($delivery, 'firstname', $orderData['address_delivery']['firstname']);
-                $this->addChildWithCData($delivery, 'lastname', $orderData['address_delivery']['lastname']);
-                $this->addChildWithCData($delivery, 'address1', $orderData['address_delivery']['address1']);
-                $this->addChildWithCData($delivery, 'address2', $orderData['address_delivery']['address2']);
-                $this->addChildWithCData($delivery, 'postcode', $orderData['address_delivery']['postcode']);
-                $this->addChildWithCData($delivery, 'city', $orderData['address_delivery']['city']);
-                $this->addChildWithCData($delivery, 'country', $orderData['address_delivery']['country']);
-                $this->addChildWithCData($delivery, 'country_iso', $orderData['address_delivery']['country_iso']);
-                $this->addChildWithCData($delivery, 'phone', $orderData['address_delivery']['phone']);
-                $this->addChildWithCData($delivery, 'phone_mobile', $orderData['address_delivery']['phone_mobile']);
-
-                // Billing address
-                $invoice = $order->addChild('address_invoice');
-                $this->addChildWithCData($invoice, 'company', $orderData['address_invoice']['company']);
-                $this->addChildWithCData($invoice, 'firstname', $orderData['address_invoice']['firstname']);
-                $this->addChildWithCData($invoice, 'lastname', $orderData['address_invoice']['lastname']);
-                $this->addChildWithCData($invoice, 'address1', $orderData['address_invoice']['address1']);
-                $this->addChildWithCData($invoice, 'address2', $orderData['address_invoice']['address2']);
-                $this->addChildWithCData($invoice, 'postcode', $orderData['address_invoice']['postcode']);
-                $this->addChildWithCData($invoice, 'city', $orderData['address_invoice']['city']);
-                $this->addChildWithCData($invoice, 'country', $orderData['address_invoice']['country']);
-                $this->addChildWithCData($invoice, 'country_iso', $orderData['address_invoice']['country_iso']);
-                $this->addChildWithCData($invoice, 'phone', $orderData['address_invoice']['phone']);
-                $this->addChildWithCData($invoice, 'phone_mobile', $orderData['address_invoice']['phone_mobile']);
-
-                // Carrier
-                $carrier = $order->addChild('carrier');
-                $this->addChildWithCData($carrier, 'name', $orderData['carrier']['name']);
-
-                // Products
-                $products = $order->addChild('products');
-                foreach ($orderData['products'] as $productData) {
-                    $product = $products->addChild('product');
-                    $this->addChildWithCData($product, 'reference', $productData['reference']);
-                    $this->addChildWithCData($product, 'ean13', $productData['ean13']);
-                    $this->addChildWithCData($product, 'supplier_reference', $productData['supplier_reference']);
-                    $this->addChildWithCData($product, 'name', $productData['name']);
-                    $product->addChild('quantity', $productData['quantity']);
-                    $product->addChild('price_tax_excl', $productData['price_tax_excl']);
-                    $product->addChild('price_tax_incl', $productData['price_tax_incl']);
-                    $product->addChild('total_price_tax_excl', $productData['total_price_tax_excl']);
-                    $product->addChild('total_price_tax_incl', $productData['total_price_tax_incl']);
-                    $product->addChild('tax_rate', $productData['tax_rate']);
-                }
+                $this->addOrder($orders, $orderData, $selectedNodes);
             }
 
             // Format the XML
@@ -138,6 +196,266 @@ final class XmlExporter
         }
     }
 
+    /**
+     * Get selected nodes based on options
+     *
+     * @param array $options Export options
+     *
+     * @return array<string, string> Selected nodes [category => nodes[]]
+     */
+    protected function getSelectedNodes(array $options): array
+    {
+        // If specific nodes are requested
+        if (isset($options['nodes']) && is_array($options['nodes']) && !empty($options['nodes'])) {
+            return $options['nodes'];
+        }
+
+        // Default: all nodes (including metadata for XML)
+        return ExportFieldEnum::keys(true);
+    }
+
+    /**
+     * Check if a node should be exported
+     *
+     * @param ExportFieldEnum $node Node to check
+     * @param array $selectedNodes Selected nodes list
+     *
+     * @return bool True if node should be exported
+     */
+    protected function shouldExportNode(ExportFieldEnum $node, array $selectedNodes): bool
+    {
+        // If no selection, export all
+        if (empty($selectedNodes)) {
+            return true;
+        }
+
+        // Check if node is in selected list
+        return in_array($node->value, $selectedNodes, true);
+    }
+
+    /**
+     * Add metadata section to XML
+     *
+     * @param SimpleXMLElement $xml Root XML element
+     * @param array $ordersData Orders data
+     * @param array $selectedNodes Selected nodes list
+     *
+     * @return void
+     */
+    protected function addMetadata(SimpleXMLElement $xml, array $ordersData, array $selectedNodes): void
+    {
+        $metadata = $xml->addChild('metadata');
+
+        // Export date
+        if ($this->shouldExportNode(ExportFieldEnum::METADATA_EXPORT_DATE, $selectedNodes)) {
+            $metadata->addChild(
+                ExportFieldEnum::METADATA_EXPORT_DATE->xmlTag(),
+                date('Y-m-d H:i:s')
+            );
+        }
+
+        // Orders count
+        if ($this->shouldExportNode(ExportFieldEnum::METADATA_ORDERS_COUNT, $selectedNodes)) {
+            $metadata->addChild(
+                ExportFieldEnum::METADATA_ORDERS_COUNT->xmlTag(),
+                (string)count($ordersData)
+            );
+        }
+
+        // Shop name
+        if ($this->shouldExportNode(ExportFieldEnum::METADATA_SHOP_NAME, $selectedNodes)) {
+            $metadata->addChild(
+                ExportFieldEnum::METADATA_SHOP_NAME->xmlTag(),
+                Configuration::get('PS_SHOP_NAME')
+            );
+        }
+    }
+
+    /**
+     * Add order to XML
+     *
+     * @param SimpleXMLElement $orders Orders element
+     * @param array $orderData Order data
+     * @param array $selectedNodes Selected nodes list
+     *
+     * @return void
+     */
+    protected function addOrder(SimpleXMLElement $orders, array $orderData, array $selectedNodes): void
+    {
+        $order = $orders->addChild('order');
+
+        // Order information
+        $this->addOrderInfo($order, $orderData, $selectedNodes);
+
+        // Customer
+        $this->addCustomer($order, $orderData, $selectedNodes);
+
+        // Delivery address
+        $this->addDeliveryAddress($order, $orderData, $selectedNodes);
+
+        // Billing address
+        $this->addInvoiceAddress($order, $orderData, $selectedNodes);
+
+        // Carrier
+        $this->addCarrier($order, $orderData, $selectedNodes);
+
+        // Products
+        $this->addProducts($order, $orderData, $selectedNodes);
+    }
+
+    /**
+     * Add order information section
+     *
+     * @param SimpleXMLElement $order Order element
+     * @param array $orderData Order data
+     * @param array $selectedNodes Selected nodes list
+     *
+     * @return void
+     */
+    protected function addOrderInfo(SimpleXMLElement $order, array $orderData, array $selectedNodes): void
+    {
+        $orderInfo = $order->addChild('order_info');
+
+        // Add order fields and totals fields
+        $orderFields = array_merge(
+            ExportFieldEnum::byCategory('order'),
+            ExportFieldEnum::byCategory('totals')
+        );
+
+        foreach ($orderFields as $node) {
+            if ($this->shouldExportNode($node, $selectedNodes)) {
+                $value = $this->getNodeValue($node, $orderData);
+                $this->addChildWithCData($orderInfo, $node->xmlTag(), (string)$value);
+            }
+        }
+
+        // Add payment method
+        foreach (ExportFieldEnum::byCategory('payment') as $node) {
+            if ($this->shouldExportNode($node, $selectedNodes)) {
+                $value = $this->getNodeValue($node, $orderData);
+                $this->addChildWithCData($orderInfo, $node->xmlTag(), (string)$value);
+            }
+        }
+    }
+
+    /**
+     * Add customer section
+     *
+     * @param SimpleXMLElement $order Order element
+     * @param array $orderData Order data
+     * @param array $selectedNodes Selected nodes list
+     *
+     * @return void
+     */
+    protected function addCustomer(SimpleXMLElement $order, array $orderData, array $selectedNodes): void
+    {
+        $customer = $order->addChild('customer');
+
+        foreach (ExportFieldEnum::byCategory('customer') as $node) {
+            if ($this->shouldExportNode($node, $selectedNodes)) {
+                $value = $this->getNodeValue($node, $orderData);
+                $this->addChildWithCData($customer, $node->xmlTag(), (string)$value);
+            }
+        }
+    }
+
+    /**
+     * Add delivery address section
+     *
+     * @param SimpleXMLElement $order Order element
+     * @param array $orderData Order data
+     * @param array $selectedNodes Selected nodes list
+     *
+     * @return void
+     */
+    protected function addDeliveryAddress(SimpleXMLElement $order, array $orderData, array $selectedNodes): void
+    {
+        $delivery = $order->addChild('address_delivery');
+
+        foreach (ExportFieldEnum::byCategory('delivery') as $node) {
+            if ($this->shouldExportNode($node, $selectedNodes)) {
+                $value = $this->getNodeValue($node, $orderData);
+                $this->addChildWithCData($delivery, $node->xmlTag(), (string)$value);
+            }
+        }
+    }
+
+    /**
+     * Add invoice address section
+     *
+     * @param SimpleXMLElement $order Order element
+     * @param array $orderData Order data
+     * @param array $selectedNodes Selected nodes list
+     *
+     * @return void
+     */
+    protected function addInvoiceAddress(SimpleXMLElement $order, array $orderData, array $selectedNodes): void
+    {
+        $invoice = $order->addChild('address_invoice');
+
+        foreach (ExportFieldEnum::byCategory('invoice') as $node) {
+            if ($this->shouldExportNode($node, $selectedNodes)) {
+                $value = $this->getNodeValue($node, $orderData);
+                $this->addChildWithCData($invoice, $node->xmlTag(), (string)$value);
+            }
+        }
+    }
+
+    /**
+     * Add carrier section
+     *
+     * @param SimpleXMLElement $order Order element
+     * @param array $orderData Order data
+     * @param array $selectedNodes Selected nodes list
+     *
+     * @return void
+     */
+    protected function addCarrier(SimpleXMLElement $order, array $orderData, array $selectedNodes): void
+    {
+        $carrier = $order->addChild('carrier');
+
+        foreach (ExportFieldEnum::byCategory('carrier') as $node) {
+            if ($this->shouldExportNode($node, $selectedNodes)) {
+                $value = $this->getNodeValue($node, $orderData);
+                $this->addChildWithCData($carrier, $node->xmlTag(), (string)$value);
+            }
+        }
+    }
+
+    /**
+     * Add products section
+     *
+     * @param SimpleXMLElement $order Order element
+     * @param array $orderData Order data
+     * @param array $selectedNodes Selected nodes list
+     *
+     * @return void
+     */
+    protected function addProducts(SimpleXMLElement $order, array $orderData, array $selectedNodes): void
+    {
+        $products = $order->addChild('products');
+
+        foreach ($orderData['products'] as $productData) {
+            $product = $products->addChild('product');
+
+            foreach (ExportFieldEnum::byCategory('product') as $node) {
+                if ($this->shouldExportNode($node, $selectedNodes)) {
+                    $value = $this->getNodeValue($node, $orderData, $productData);
+                    $this->addChildWithCData($product, $node->xmlTag(), (string)$value);
+                }
+            }
+        }
+    }
+
+    /**
+     * Add child element with CDATA if needed
+     *
+     * @param SimpleXMLElement $parent Parent element
+     * @param string $name Child element name
+     * @param string $value Child element value
+     *
+     * @return void
+     */
     protected function addChildWithCData(SimpleXMLElement $parent, string $name, string $value): void
     {
         $value = (string)$value;
@@ -153,6 +471,13 @@ final class XmlExporter
         }
     }
 
+    /**
+     * Check if value needs CDATA wrapping
+     *
+     * @param string $value Value to check
+     *
+     * @return bool True if CDATA is needed
+     */
     protected function needsCData(string $value): bool
     {
         return preg_match('/[<>&"\']/', $value) || mb_detect_encoding($value, 'UTF-8', true) !== 'UTF-8';
