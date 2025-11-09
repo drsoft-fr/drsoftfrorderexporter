@@ -1,0 +1,23 @@
+================================================================================
+ORDER EXPORT - {shop_name}
+================================================================================
+
+Hello,
+
+Please find attached the export of orders from {shop_name}.
+
+ATTACHED FILE
+--------------------------------------------------------------------------------
+File name:      {filename}
+Export date:    {date}
+
+This file contains the order data in the configured format.
+Please process it according to your import procedures.
+
+Best regards,
+{shop_name}
+
+================================================================================
+This email was sent automatically by the drSoft.fr Order Exporter module.
+(c) {shop_name} - All rights reserved
+================================================================================

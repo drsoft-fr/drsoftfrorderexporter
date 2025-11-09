@@ -1,0 +1,23 @@
+================================================================================
+EXPORT DE COMMANDES - {shop_name}
+================================================================================
+
+Bonjour,
+
+Veuillez trouver ci-joint l'export des commandes de {shop_name}.
+
+FICHIER EN PIÈCE JOINTE
+--------------------------------------------------------------------------------
+Nom du fichier : {filename}
+Date d'export :  {date}
+
+Ce fichier contient les données de commandes dans le format configuré.
+Veuillez le traiter selon vos procédures d'import.
+
+Cordialement,
+{shop_name}
+
+================================================================================
+Cet email a été envoyé automatiquement par le module drSoft.fr Order Exporter.
+(c) {shop_name} - Tous droits réservés
+================================================================================
