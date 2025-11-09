@@ -55,7 +55,7 @@ final class EmailTransmitter
 
             // Prepare attachments
             $fileAttachment = [
-                'content' => base64_encode(file_get_contents($filepath)),
+                'content' => file_get_contents($filepath),
                 'name' => $filename,
                 'mime' => $this->getMimeType($filepath),
             ];
