@@ -118,15 +118,13 @@ final class ExportService
      */
     protected function generateFilename(ExportFormat $format, int $ordersCount = 0): string
     {
-        $filename = sprintf(
+        return sprintf(
             'drsoft_fr_export_%s_%s_%d_orders.%s',
             date('Y-m-d'),
             date('His'),
             $ordersCount,
             $format->extension()
         );
-
-        return $filename;
     }
 
     public function cleanOldExports(int $days = 7): int
