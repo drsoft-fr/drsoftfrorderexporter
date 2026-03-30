@@ -18,7 +18,7 @@ use DrSoftFr\Module\OrderExporter\Enum\ConfigurationEnum;
 use DrSoftFr\Module\OrderExporter\Install\Installer;
 use PrestaShop\PrestaShop\Core\Grid\Column\Type\Common\DataColumn;
 
-if (!defined('_PS_VERSION_') || !defined('_CAN_LOAD_FILES_')) {
+if (!defined('_PS_VERSION_')) {
     exit;
 }
 
