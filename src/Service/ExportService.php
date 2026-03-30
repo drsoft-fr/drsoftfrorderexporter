@@ -14,6 +14,7 @@
 namespace DrSoftFr\Module\OrderExporter\Service;
 
 use Configuration;
+use DrSoftFr\Module\OrderExporter\Enum\ExportFormat;
 use DrSoftFrOrderExport;
 use Exception;
 use PrestaShopLogger;
@@ -45,23 +46,26 @@ final class ExportService
     /**
      * Exports data in the specified format
      *
-     * @param array $ordersData
-     * @param string $format
-     * @param array $options
+     * @param array $ordersData Orders data to export
+     * @param ExportFormat|string $format Export format (enum or string)
+     * @param array $options Export options
      *
      * @return string|false Path of the generated file
      */
-    public function export(array $ordersData, string $format = 'csv', array $options = []): bool|string
+    public function export(array $ordersData, ExportFormat|string $format = 'csv', array $options = []): bool|string
     {
         try {
-            $exporter = $this->getExporter($format);
+            // Convert string to enum if necessary
+            $formatEnum = ExportFormat::fromValue($format);
+
+            $exporter = $this->getExporter($formatEnum);
 
             if (!$exporter) {
-                throw new Exception('Unsupported export format: ' . $format);
+                throw new Exception('Unsupported export format: ' . $formatEnum->value);
             }
 
             // File name generation
-            $filename = $this->generateFilename($format, count($ordersData));
+            $filename = $this->generateFilename($formatEnum, count($ordersData));
             $filepath = $this->exportDir . $filename;
 
             // Data export
@@ -88,11 +92,15 @@ final class ExportService
         }
     }
 
-    protected function getExporter(string $format): mixed
+    /**
+     * Get the exporter instance for the format
+     *
+     * @param ExportFormat $format Export format enum
+     * @return mixed Exporter instance or false
+     */
+    protected function getExporter(ExportFormat $format): mixed
     {
-        $exporterClass = ucfirst($format) . 'Exporter';
-
-        $exporterClass = 'DrSoftFr\Module\OrderExporter\Exporter\\' . $exporterClass;
+        $exporterClass = $format->exporterClass();
 
         if (!\class_exists($exporterClass)) {
             return false;
@@ -101,24 +109,21 @@ final class ExportService
         return new $exporterClass();
     }
 
-    protected function generateFilename(string $format, int $ordersCount = 0): string
+    /**
+     * Generate filename for the export
+     *
+     * @param ExportFormat $format Export format enum
+     * @param int $ordersCount Number of orders
+     * @return string Generated filename
+     */
+    protected function generateFilename(ExportFormat $format, int $ordersCount = 0): string
     {
-        $extensions = [
-            'csv' => 'csv',
-            'excel' => 'xlsx',
-            'xml' => 'xml',
-            'json' => 'json',
-            'template' => 'txt',
-        ];
-
-        $extension = isset($extensions[$format]) ? $extensions[$format] : 'txt';
-
         $filename = sprintf(
             'drsoft_fr_export_%s_%s_%d_orders.%s',
             date('Y-m-d'),
             date('His'),
             $ordersCount,
-            $extension
+            $format->extension()
         );
 
         return $filename;
@@ -149,22 +154,29 @@ final class ExportService
         return $count;
     }
 
+    /**
+     * Download a file
+     *
+     * @param string $filepath Path to the file to download
+     * @throws Exception If file doesn't exist
+     */
     public function downloadFile(string $filepath): void
     {
         if (!\file_exists($filepath)) {
-            throw new Exception('The file does not exist..');
+            throw new Exception('The file does not exist.');
         }
 
         $filename = basename($filepath);
-        $mimeTypes = [
-            'csv' => 'text/csv',
-            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'xml' => 'application/xml',
-            'json' => 'application/json',
-        ];
-
         $extension = pathinfo($filepath, PATHINFO_EXTENSION);
-        $mimeType = isset($mimeTypes[$extension]) ? $mimeTypes[$extension] : 'application/octet-stream';
+
+        // Try to get MIME type from extension using ExportFormat enum
+        $mimeType = 'application/octet-stream'; // Default
+        foreach (ExportFormat::cases() as $format) {
+            if ($format->extension() === $extension) {
+                $mimeType = $format->mimeType();
+                break;
+            }
+        }
 
         header('Content-Type: ' . $mimeType);
         header('Content-Disposition: attachment; filename="' . $filename . '"');
@@ -180,14 +192,14 @@ final class ExportService
     /**
      * Exports one or more orders (wrapper to DrSoftFrOrderExport)
      *
-     * @param array $orderIds
-     * @param string $format
-     * @param string $method
-     * @param array $options
+     * @param array $orderIds Order IDs to export
+     * @param ExportFormat|string $format Export format (enum or string)
+     * @param string $method Export method (will be refactored to ExportMethod)
+     * @param array $options Export options
      *
-     * @return array
+     * @return array Export result
      */
-    public function exportOrders(array $orderIds, string $format = 'csv', string $method = 'download', array $options = []): array
+    public function exportOrders(array $orderIds, ExportFormat|string $format = 'csv', string $method = 'download', array $options = []): array
     {
         return DrSoftFrOrderExport::exportOrders($orderIds, $format, $method, $options);
     }
