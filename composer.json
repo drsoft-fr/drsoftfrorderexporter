@@ -14,7 +14,8 @@
       "DrSoftFr\\Module\\OrderExporter\\": "src/"
     },
     "classmap": [
-      "drsoftfrorderexporter.php"
+      "drsoftfrorderexporter.php",
+      "classes/DrSoftFrOrderExport.php"
     ],
     "exclude-from-classmap": []
   },
