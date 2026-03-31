@@ -17,7 +17,8 @@
       "drsoftfrorderexporter.php",
       "classes/DrSoftFrExportHistory.php",
       "classes/DrSoftFrOrderExport.php",
-      "classes/DrSoftFrOrderStatus.php"
+      "classes/DrSoftFrOrderStatus.php",
+      "controllers/admin/AdminDrSoftFrExportController.php"
     ],
     "exclude-from-classmap": []
   },
