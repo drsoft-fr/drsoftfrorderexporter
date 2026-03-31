@@ -15,7 +15,9 @@
     },
     "classmap": [
       "drsoftfrorderexporter.php",
-      "classes/DrSoftFrOrderExport.php"
+      "classes/DrSoftFrExportHistory.php",
+      "classes/DrSoftFrOrderExport.php",
+      "classes/DrSoftFrOrderStatus.php"
     ],
     "exclude-from-classmap": []
   },
