@@ -28,9 +28,6 @@ if (file_exists($autoloadPath)) {
     require_once $autoloadPath;
 }
 
-require_once dirname(__FILE__) . '/classes/DrSoftFrExportHistory.php';
-require_once dirname(__FILE__) . '/classes/DrSoftFrOrderStatus.php';
-
 class drsoftfrorderexporter extends Module
 {
     public $authorEmail;
