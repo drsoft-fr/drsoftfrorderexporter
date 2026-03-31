@@ -1,4 +1,0 @@
-services:
-  drsoft_fr.module.order_exporter.module:
-    class: drsoftfrorderexporter
-    public: true
