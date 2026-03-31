@@ -31,7 +31,8 @@
   },
   "homepage": "https://github.com/drsoft-fr/drsoftfrorderexporter",
   "require": {
-    "php": ">=8.1"
+    "php": ">=8.1",
+    "ext-curl": "*"
   },
   "scripts": {},
   "scripts-descriptions": {},
