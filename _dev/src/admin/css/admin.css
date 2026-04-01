@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --prefix: drsoft;
+
+  /* Custom colors for the module */
+  --color-primary: #0d6efd;
+  --color-success: #25b372;
+  --color-error: #dc3545;
+  --color-warning: #ffc107;
+}
+
+/* Custom styles for PrestaShop admin integration */
+.test-connection-result {
+  padding: 1rem;
+  margin-top: 1rem;
+  border-radius: 0.375rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.test-connection-result.success {
+  background-color: #d1fae5;
+  color: #065f46;
+  border: 1px solid #10b981;
+}
+
+.test-connection-result.error {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #ef4444;
+}
+
+.drsoft-fr-loading {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

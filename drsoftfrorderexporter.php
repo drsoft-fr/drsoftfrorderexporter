@@ -340,6 +340,21 @@ class drsoftfrorderexporter extends Module
                             ['id' => 'active_off', 'value' => 0, 'label' => $this->trans('No')],
                         ],
                     ],
+                    [
+                        'type' => 'html',
+                        'name' => '',
+                        'html_content' => '<div x-data="connectionTester()">
+                            <button type="button" id="test-ftp-connection" class="btn btn-default" @click="testFtp()" x-bind:disabled="testing">
+                                <i class="material-icons" x-bind:class="{\'drsoft-fr-loading\': testing}">play_arrow</i>
+                                <span x-show="!testing">' . $this->trans('Test connection') . '</span>
+                                <span x-show="testing">' . $this->trans('Testing...') . '</span>
+                            </button>
+                            <div id="ftp-connection-result" x-show="result" x-bind:class="resultType === \'success\' ? \'test-connection-result success\' : \'test-connection-result error\'">
+                                <i class="material-icons" x-text="resultType === \'success\' ? \'check_circle\' : \'error\'"></i>
+                                <span x-text="result"></span>
+                            </div>
+                        </div>',
+                    ],
 
                     // Section: Email Configuration
                     [
@@ -352,6 +367,21 @@ class drsoftfrorderexporter extends Module
                         'label' => $this->trans("Recipient's email address"),
                         'name' => 'DRSOFT_FR_EMAIL_RECIPIENT',
                         'placeholder' => 'export@yoursupplier.com',
+                    ],
+                    [
+                        'type' => 'html',
+                        'name' => '',
+                        'html_content' => '<div x-data="connectionTester()">
+                            <button type="button" id="test-email-connection" class="btn btn-default" @click="testEmail()" x-bind:disabled="testing">
+                                <i class="material-icons" x-bind:class="{\'drsoft-fr-loading\': testing}">play_arrow</i>
+                                <span x-show="!testing">' . $this->trans('Test email') . '</span>
+                                <span x-show="testing">' . $this->trans('Testing...') . '</span>
+                            </button>
+                            <div id="email-connection-result" x-show="result" x-bind:class="resultType === \'success\' ? \'test-connection-result success\' : \'test-connection-result error\'">
+                                <i class="material-icons" x-text="resultType === \'success\' ? \'check_circle\' : \'error\'"></i>
+                                <span x-text="result"></span>
+                            </div>
+                        </div>',
                     ],
 
                     // Section: Webhook Configuration
@@ -379,6 +409,42 @@ class drsoftfrorderexporter extends Module
                             'id' => 'id',
                             'name' => 'name',
                         ],
+                    ],
+                    [
+                        'type' => 'select',
+                        'label' => $this->trans('Authentication type'),
+                        'name' => 'DRSOFT_FR_WEBHOOK_AUTH_TYPE',
+                        'options' => [
+                            'query' => [
+                                ['id' => '', 'name' => $this->trans('None')],
+                                ['id' => 'bearer', 'name' => 'Bearer Token'],
+                                ['id' => 'basic', 'name' => 'Basic Auth'],
+                                ['id' => 'api_key', 'name' => 'API Key'],
+                            ],
+                            'id' => 'id',
+                            'name' => 'name',
+                        ],
+                    ],
+                    [
+                        'type' => 'text',
+                        'label' => $this->trans('Authentication value'),
+                        'name' => 'DRSOFT_FR_WEBHOOK_AUTH_VALUE',
+                        'desc' => $this->trans('Bearer token, API key, or credentials in format user:password for Basic Auth'),
+                    ],
+                    [
+                        'type' => 'html',
+                        'name' => '',
+                        'html_content' => '<div x-data="connectionTester()">
+                            <button type="button" id="test-webhook-connection" class="btn btn-default" @click="testWebhook()" x-bind:disabled="testing">
+                                <i class="material-icons" x-bind:class="{\'drsoft-fr-loading\': testing}">play_arrow</i>
+                                <span x-show="!testing">' . $this->trans('Test webhook') . '</span>
+                                <span x-show="testing">' . $this->trans('Testing...') . '</span>
+                            </button>
+                            <div id="webhook-connection-result" x-show="result" x-bind:class="resultType === \'success\' ? \'test-connection-result success\' : \'test-connection-result error\'">
+                                <i class="material-icons" x-text="resultType === \'success\' ? \'check_circle\' : \'error\'"></i>
+                                <span x-text="result"></span>
+                            </div>
+                        </div>',
                     ],
 
                     // Section: CRON
@@ -500,16 +566,23 @@ class drsoftfrorderexporter extends Module
      */
     public function hookActionAdminControllerSetMedia(array $params): void
     {
-        // Load only on order pages
-        if (
-            $this->context->controller->php_self !== 'AdminOrders' &&
-            get_class($this->context->controller) !== 'AdminOrdersController'
-        ) {
+        $isOrderPage = $this->context->controller->php_self === 'AdminOrders' ||
+            get_class($this->context->controller) === 'AdminOrdersController';
+
+        $isModuleConfigPage = Tools::getValue('configure') === $this->name;
+
+        // Load assets on order pages and module configuration page
+        if (!$isOrderPage && !$isModuleConfigPage) {
             return;
         }
 
         $this->context->controller->addCSS($this->_path . 'views/css/admin.css');
         $this->context->controller->addJS($this->_path . 'views/js/admin.js');
+
+        // Inject AJAX URL for admin controller
+        Media::addJsDef([
+            'adminDrSoftFrAjaxUrl' => $this->context->link->getAdminLink('AdminDrSoftFrExport', true),
+        ]);
     }
 
     /**
