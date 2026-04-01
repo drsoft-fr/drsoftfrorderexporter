@@ -114,7 +114,12 @@ class drsoftfrorderexporter extends Module
             $output .= $this->processForm();
         }
 
-        $output .= $this->renderForm();
+        $this->smarty->assign([
+            'logo' => _MODULE_DIR_ . 'drsoftfrorderexporter/views/img/logo-dark-master.png',
+            'module' => $this,
+        ]);
+
+        $output .= $this->renderForm() . $this->fetch(_PS_MODULE_DIR_ . $this->name . '/views/templates/admin/_footer.tpl');
 
         return $output;
     }
