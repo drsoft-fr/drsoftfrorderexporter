@@ -1,6 +1,51 @@
 import Alpine from 'alpinejs';
 
 /**
+ * Move the bulk export trigger button into the PrestaShop orders toolbar.
+ *
+ * The button is rendered at the bottom of the page (in bulk_actions.tpl)
+ * but needs to appear in the grid action toolbar. We move the DOM node
+ * instead of cloning it, preserving Alpine's standalone x-data context.
+ *
+ * Centralised here rather than in an inline <script> in the .tpl file.
+ */
+const TOOLBAR_SELECTORS = [
+  '#order_grid .grid-table-head .btn-group',
+  '#order_grid .btn-group',
+  '#order_grid > .btn-group',
+  '.page-head-actions .btn-group',
+  '.page-head-actions',
+  '.header-toolbar .btn-group',
+  '.header-toolbar',
+  '.btn-toolbar',
+];
+
+function moveTriggerButton() {
+  const btn = document.querySelector('.drsoft-fr-bulk-export-trigger');
+  if (!btn) return false;
+
+  // Already in a toolbar — stop, don't iterate further selectors
+  if (TOOLBAR_SELECTORS.some((s) => document.querySelector(s)?.contains(btn))) {
+    return true;
+  }
+
+  for (const selector of TOOLBAR_SELECTORS) {
+    const target = document.querySelector(selector);
+    if (target) {
+      target.appendChild(btn);
+      return true;
+    }
+  }
+
+  return false;
+}
+
+document.addEventListener('alpine:init', () => {
+  setTimeout(moveTriggerButton, 400);
+  setTimeout(moveTriggerButton, 1200);
+});
+
+/**
  * bulkExporter — bulk export modal (order list page).
  *
  * Works with a HTMX <form> in bulk_actions.tpl.

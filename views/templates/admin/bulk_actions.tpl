@@ -116,32 +116,3 @@
     style="margin-left: 5px;">
     <i class="material-icons">cloud_upload</i> Export drSoft.fr Order Exporter
 </button>
-
-<script type="text/javascript">
-    // Move the trigger button into the PrestaShop toolbar.
-    // Safe to move because the button has its own standalone x-data scope.
-    document.addEventListener('alpine:init', function () {
-        var selectors = [
-            '#order_grid > .btn-group',
-            '.page-head-actions',
-            '.header-toolbar',
-            '#content .page-header-toolbar',
-            '.btn-toolbar',
-        ];
-
-        function moveButton() {
-            var btn = document.querySelector('.drsoft-fr-bulk-export-trigger');
-            if (!btn) return;
-            for (var i = 0; i < selectors.length; i++) {
-                var target = document.querySelector(selectors[i]);
-                if (target && !target.contains(btn)) {
-                    target.appendChild(btn);
-                    return;
-                }
-            }
-        }
-
-        setTimeout(moveButton, 500);
-        setTimeout(moveButton, 1500);
-    });
-</script>
