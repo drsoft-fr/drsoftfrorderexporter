@@ -103,11 +103,20 @@ class AdminDrSoftFrExportController extends ModuleAdminController
                 throw new Exception($result['message']);
             }
 
+            // Generate download URL for download method
+            $downloadUrl = null;
+            if ($method === 'download' && !empty($result['file_path'])) {
+                $filename = basename($result['file_path']);
+                $downloadUrl = $this->context->link->getAdminLink('AdminDrSoftFrExport', true) .
+                    '&ajax=1&action=downloadFile&file=' . urlencode($filename) .
+                    '&token=' . Tools::getAdminTokenLite('AdminDrSoftFrExport');
+            }
+
             $this->ajaxRender(json_encode([
                 'success' => true,
                 'message' => $this->module->trans('Order successfully exported.'),
                 'file_path' => $result['file_path'] ?? null,
-                'download_url' => $result['download_url'] ?? null,
+                'download_url' => $downloadUrl,
             ]));
 
         } catch (Exception $e) {
@@ -170,11 +179,20 @@ class AdminDrSoftFrExportController extends ModuleAdminController
                 '%d' => count($orderIds)
             ]);
 
+            // Generate download URL for download method
+            $downloadUrl = null;
+            if ($method === 'download' && !empty($result['file_path'])) {
+                $filename = basename($result['file_path']);
+                $downloadUrl = $this->context->link->getAdminLink('AdminDrSoftFrExport', true) .
+                    '&ajax=1&action=downloadFile&file=' . urlencode($filename) .
+                    '&token=' . Tools::getAdminTokenLite('AdminDrSoftFrExport');
+            }
+
             $this->ajaxRender(json_encode([
                 'success' => true,
                 'message' => $message,
                 'file_path' => $result['file_path'] ?? null,
-                'download_url' => $result['download_url'] ?? null,
+                'download_url' => $downloadUrl,
                 'exported_count' => count($orderIds),
             ]));
 
@@ -205,6 +223,39 @@ class AdminDrSoftFrExportController extends ModuleAdminController
                 'success' => true,
                 'message' => $this->module->trans('Export status reset.')
             ]));
+
+        } catch (Exception $e) {
+            $this->ajaxRender(json_encode([
+                'success' => false,
+                'message' => $e->getMessage()
+            ]));
+        }
+    }
+
+    private function ajaxDownloadFileAction(): void
+    {
+        try {
+            $filename = Tools::getValue('file');
+
+            if (empty($filename)) {
+                throw new Exception($this->module->trans('Filename missing.'));
+            }
+
+            // Security: only allow alphanumeric, underscore, hyphen, and dot
+            if (!preg_match('/^[a-zA-Z0-9_\-\.]+$/', $filename)) {
+                throw new Exception($this->module->trans('Invalid filename.'));
+            }
+
+            $exportService = new ExportService();
+            $filePath = _PS_MODULE_DIR_ . 'drsoftfrorderexporter/exports/' . $filename;
+
+            if (!file_exists($filePath)) {
+                throw new Exception($this->module->trans('File not found.'));
+            }
+
+            // Use ExportService to download the file
+            $exportService->downloadFile($filePath);
+            exit; // downloadFile() already exits, but make it explicit
 
         } catch (Exception $e) {
             $this->ajaxRender(json_encode([

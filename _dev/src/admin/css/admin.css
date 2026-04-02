@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* Tell Tailwind to scan .tpl templates and PHP files for class names */
+@source "../../../../views/templates/**/*.tpl";
+@source "../../../../views/templates/**/*.html";
+@source "../../../../*.php";
+@source "../../../../src/**/*.php";
+
 @theme {
   --prefix: drsoft;
 
