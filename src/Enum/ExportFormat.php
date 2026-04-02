@@ -21,7 +21,6 @@ enum ExportFormat: string
     case EXCEL = 'excel';
     case XML = 'xml';
     case JSON = 'json';
-    case TEMPLATE = 'template';
 
     /**
      * Get the file extension for the format
@@ -33,7 +32,6 @@ enum ExportFormat: string
             self::EXCEL => 'xlsx',
             self::XML => 'xml',
             self::JSON => 'json',
-            self::TEMPLATE => 'txt',
         };
     }
 
@@ -47,7 +45,6 @@ enum ExportFormat: string
             self::EXCEL => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             self::XML => 'application/xml',
             self::JSON => 'application/json',
-            self::TEMPLATE => 'text/plain',
         };
     }
 

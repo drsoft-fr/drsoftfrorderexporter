@@ -45,33 +45,63 @@
                     <input type="hidden" name="ajax" value="1">
                     <input type="hidden" name="action" value="exportMultipleOrders">
                     <input type="hidden" name="order_ids" :value="selectedOrders.join(',')">
+                    <input type="hidden" name="profile_id" :value="profileId">
 
                     <div class="modal-body">
                         <div class="alert alert-info">
                             <strong><span x-text="selectedOrders.length"></span></strong> selected order(s)
                         </div>
 
+                        {* Profile selector *}
                         <div class="form-group">
-                            <label for="drsoft-fr-bulk-export-format">Export format:</label>
-                            <select class="form-control" id="drsoft-fr-bulk-export-format"
-                                    name="format" x-model="format">
-                                <option value="csv">CSV</option>
-                                <option value="excel">Excel (XLSX)</option>
-                                <option value="xml">XML</option>
-                                <option value="json">JSON</option>
-                                <option value="template">Custom template</option>
+                            <label for="drsoft-fr-bulk-export-profile">Export profile:</label>
+                            <select class="form-control" id="drsoft-fr-bulk-export-profile"
+                                    x-model="profileId" @change="onProfileChange()">
+                                <option value="0">— No profile (manual settings) —</option>
+                                <template x-for="p in profiles" :key="p.id_export_profile">
+                                    <option :value="p.id_export_profile"
+                                            x-text="p.name + (p.is_default == 1 ? ' ★' : '')">
+                                    </option>
+                                </template>
                             </select>
                         </div>
 
-                        <div class="form-group">
-                            <label for="drsoft-fr-bulk-export-method">Transmission method:</label>
-                            <select class="form-control" id="drsoft-fr-bulk-export-method"
-                                    name="method" x-model="method">
-                                <option value="download">Manual download</option>
-                                <option value="email">Send by email</option>
-                                <option value="ftp">FTP/SFTP upload</option>
-                                <option value="webhook">Webhook/API</option>
-                            </select>
+                        {* Format & method — hidden when a profile is active *}
+                        <div x-show="profileId == 0">
+                            <div class="form-group">
+                                <label for="drsoft-fr-bulk-export-format">Export format:</label>
+                                <select class="form-control" id="drsoft-fr-bulk-export-format"
+                                        name="format" x-model="format">
+                                    <option value="csv">CSV</option>
+                                    <option value="excel">Excel (XLSX)</option>
+                                    <option value="xml">XML</option>
+                                    <option value="json">JSON</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="drsoft-fr-bulk-export-method">Transmission method:</label>
+                                <select class="form-control" id="drsoft-fr-bulk-export-method"
+                                        name="method" x-model="method">
+                                    <option value="download">Manual download</option>
+                                    <option value="email">Send by email</option>
+                                    <option value="ftp">FTP/SFTP upload</option>
+                                    <option value="webhook">Webhook/API</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        {* Profile summary *}
+                        <div x-show="profileId > 0" class="alert alert-info py-1 small">
+                            <template x-if="activeProfile">
+                                <span>
+                                    <strong x-text="activeProfile.name"></strong>
+                                    &nbsp;—&nbsp;
+                                    <span x-text="activeProfile.export_format.toUpperCase()"></span>
+                                    /
+                                    <span x-text="activeProfile.export_method"></span>
+                                </span>
+                            </template>
                         </div>
 
                         <div class="progress" x-show="loading">

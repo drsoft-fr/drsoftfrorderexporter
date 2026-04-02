@@ -47,20 +47,22 @@ CREATE TABLE IF NOT EXISTS `PREFIX_drsoft_fr_order_exporter_export_history`
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci;
 
--- Table for custom templates
-CREATE TABLE IF NOT EXISTS `PREFIX_drsoft_fr_order_exporter_export_template`
+-- Table for export profiles (field selection + column mapping)
+CREATE TABLE IF NOT EXISTS `PREFIX_drsoft_fr_order_exporter_export_profile`
 (
-    `id_export_template` INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
-    `name`               VARCHAR(255)     NOT NULL,
-    `format`             VARCHAR(50)      NOT NULL,
-    `template_content`   LONGTEXT         NOT NULL,
-    `field_mapping`      LONGTEXT         NULL,
-    `is_active`          TINYINT(1)       NOT NULL DEFAULT 1,
-    `date_add`           DATETIME         NOT NULL,
-    `date_upd`           DATETIME         NOT NULL,
-    PRIMARY KEY (`id_export_template`),
-    KEY `format` (`format`),
-    KEY `is_active` (`is_active`)
+    `id_export_profile` INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+    `name`              VARCHAR(255)     NOT NULL,
+    `export_format`     VARCHAR(50)      NOT NULL DEFAULT 'csv',
+    `export_method`     VARCHAR(50)      NOT NULL DEFAULT 'download',
+    `columns`           LONGTEXT         NOT NULL,
+    `column_labels`     LONGTEXT         NULL,
+    `options`           LONGTEXT         NULL,
+    `is_default`        TINYINT(1)       NOT NULL DEFAULT 0,
+    `date_add`          DATETIME         NOT NULL,
+    `date_upd`          DATETIME         NOT NULL,
+    PRIMARY KEY (`id_export_profile`),
+    KEY `export_format` (`export_format`),
+    KEY `is_default` (`is_default`)
 ) ENGINE = ENGINE_TYPE
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci;

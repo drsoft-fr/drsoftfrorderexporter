@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import { loadProfiles } from '@/admin/js/utils/profiles';
 
 /**
  * orderExporter — single order export panel (order detail page).
@@ -18,6 +19,35 @@ Alpine.data('orderExporter', (orderId, ajaxUrl) => ({
   confirmReexport: false,
   format: window.drsoftfrDefaultFormat || 'csv',
   method: window.drsoftfrDefaultMethod || 'download',
+
+  // Profile state
+  profiles: [],
+  profileId: 0,
+  activeProfile: null,
+
+  async init() {
+    this.profiles = await loadProfiles(this.ajaxUrl);
+
+    // Pre-select the default profile if one exists
+    const defaultProfile = this.profiles.find((p) => parseInt(p.is_default || '') === 1);
+    if (defaultProfile) {
+      this.profileId = defaultProfile.id_export_profile;
+      this.activeProfile = defaultProfile;
+    }
+  },
+
+  onProfileChange() {
+    const id = parseInt(this.profileId, 10);
+    if (id > 0) {
+      this.activeProfile = this.profiles.find((p) => parseInt(p.id_export_profile || '') === id) || null;
+      if (this.activeProfile) {
+        this.format = this.activeProfile.export_format;
+        this.method = this.activeProfile.export_method;
+      }
+    } else {
+      this.activeProfile = null;
+    }
+  },
 
   // Called by @htmx:after-request on the <form>
   handleExportResponse(event) {

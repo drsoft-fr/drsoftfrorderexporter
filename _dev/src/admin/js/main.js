@@ -21,9 +21,11 @@ import './stores/bulk-export';
 import './components/connection-tester';
 import './components/order-exporter';
 import './components/bulk-exporter';
+import './components/profile-manager';
 
 // Utilities
 import './utils/export';
+import './utils/profiles';
 
 window.htmx = htmx;
 

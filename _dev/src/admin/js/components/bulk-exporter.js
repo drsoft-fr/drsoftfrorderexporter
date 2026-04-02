@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import { loadProfiles } from '@/admin/js/utils/profiles';
 
 /**
  * Move the bulk export trigger button into the PrestaShop orders toolbar.
@@ -64,11 +65,25 @@ Alpine.data('bulkExporter', (ajaxUrl) => ({
   method: window.drsoftfrDefaultMethod || 'download',
   progress: 0,
 
+  // Profile state
+  profiles: [],
+  profileId: 0,
+  activeProfile: null,
+
   get selectedOrders() {
     return this.$store.bulkExport.selectedOrders;
   },
 
-  init() {
+  async init() {
+    this.profiles = await loadProfiles(this.ajaxUrl);
+
+    // Pre-select the default profile if one exists
+    const defaultProfile = this.profiles.find((p) => parseInt(p.is_default || '') === 1);
+    if (defaultProfile) {
+      this.profileId = defaultProfile.id_export_profile;
+      this.activeProfile = defaultProfile;
+    }
+
     // Keep the store in sync whenever a checkbox changes
     document.addEventListener('change', (e) => {
       if (e.target.type === 'checkbox') {
@@ -81,6 +96,19 @@ Alpine.data('bulkExporter', (ajaxUrl) => ({
       this.loading = false;
       this.progress = 0;
     });
+  },
+
+  onProfileChange() {
+    const id = parseInt(this.profileId, 10);
+    if (id > 0) {
+      this.activeProfile = this.profiles.find((p) => parseInt(p.id_export_profile || '') === id) || null;
+      if (this.activeProfile) {
+        this.format = this.activeProfile.export_format;
+        this.method = this.activeProfile.export_method;
+      }
+    } else {
+      this.activeProfile = null;
+    }
   },
 
   // Called by @htmx:after-request on the <form>

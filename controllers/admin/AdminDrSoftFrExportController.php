@@ -58,24 +58,28 @@ class AdminDrSoftFrExportController extends ModuleAdminController
         exit;
     }
 
+    // -------------------------------------------------------------------------
+    // Export actions
+    // -------------------------------------------------------------------------
+
     private function ajaxExportOrderAction(): void
     {
         try {
             $orderId = (int)Tools::getValue('id_order');
             $format = Tools::getValue('format', Configuration::get('DRSOFT_FR_DEFAULT_EXPORT_FORMAT'));
             $method = Tools::getValue('method', Configuration::get('DRSOFT_FR_DEFAULT_EXPORT_METHOD'));
+            $profileId = (int)Tools::getValue('profile_id', 0);
 
             if (!$orderId) {
                 throw new Exception($this->module->trans('Order ID missing.'));
             }
 
-            // Verify that the order exists
             $order = new Order($orderId);
             if (!Validate::isLoadedObject($order)) {
                 throw new Exception($this->module->trans('Order not found.'));
             }
 
-            // Check if already exported
+            // Duplicate export check
             if (Configuration::get('DRSOFT_FR_PREVENT_DUPLICATE_EXPORT')) {
                 $status = DrSoftFrOrderStatus::getOrderExportStatus($orderId);
                 if ($status && $status['export_status'] === ExportStatusEnum::SENT->value) {
@@ -91,25 +95,27 @@ class AdminDrSoftFrExportController extends ModuleAdminController
                                 date('d/m/Y H:i', strtotime($status['last_export_date']))
                             )
                         ]));
+
+                        return;
                     }
                 }
             }
 
-            // Export order
+            $options = $this->resolveProfileOptions($profileId, $format, $method);
+
             $exportService = new ExportService();
-            $result = $exportService->exportOrders([$orderId], $format, $method);
+            $result = $exportService->exportOrders([$orderId], $options['format'], $options['method'], $options['export_options']);
 
             if (!$result['success']) {
                 throw new Exception($result['message']);
             }
 
-            // Generate download URL for download method
             $downloadUrl = null;
-            if ($method === 'download' && !empty($result['file_path'])) {
+            if ($options['method'] === 'download' && !empty($result['file_path'])) {
                 $filename = basename($result['file_path']);
-                $downloadUrl = $this->context->link->getAdminLink('AdminDrSoftFrExport', true) .
-                    '&ajax=1&action=downloadFile&file=' . urlencode($filename) .
-                    '&token=' . Tools::getAdminTokenLite('AdminDrSoftFrExport');
+                $downloadUrl = $this->context->link->getAdminLink('AdminDrSoftFrExport', true)
+                    . '&ajax=1&action=downloadFile&file=' . urlencode($filename)
+                    . '&token=' . Tools::getAdminTokenLite('AdminDrSoftFrExport');
             }
 
             $this->ajaxRender(json_encode([
@@ -133,19 +139,18 @@ class AdminDrSoftFrExportController extends ModuleAdminController
             $orderIds = Tools::getValue('order_ids');
             $format = Tools::getValue('format', Configuration::get('DRSOFT_FR_DEFAULT_EXPORT_FORMAT'));
             $method = Tools::getValue('method', Configuration::get('DRSOFT_FR_DEFAULT_EXPORT_METHOD'));
+            $profileId = (int)Tools::getValue('profile_id', 0);
 
             if (empty($orderIds)) {
                 throw new Exception($this->module->trans('No orders selected.'));
             }
 
-            // Convert to table if necessary
             if (!is_array($orderIds)) {
                 $orderIds = explode(',', $orderIds);
             }
-
             $orderIds = array_map('intval', $orderIds);
 
-            // Filter orders that have already been exported if necessary
+            // Filter already-exported orders if needed
             if (Configuration::get('DRSOFT_FR_PREVENT_DUPLICATE_EXPORT')) {
                 $alreadyExported = [];
                 foreach ($orderIds as $key => $orderId) {
@@ -157,9 +162,7 @@ class AdminDrSoftFrExportController extends ModuleAdminController
                 }
 
                 if (!empty($alreadyExported) && empty($orderIds)) {
-                    throw new Exception(
-                        $this->module->trans('All selected orders have already been exported.')
-                    );
+                    throw new Exception($this->module->trans('All selected orders have already been exported.'));
                 }
             }
 
@@ -167,30 +170,26 @@ class AdminDrSoftFrExportController extends ModuleAdminController
                 throw new Exception($this->module->trans('No orders to export.'));
             }
 
-            // Export orders
+            $options = $this->resolveProfileOptions($profileId, $format, $method);
+
             $exportService = new ExportService();
-            $result = $exportService->exportOrders($orderIds, $format, $method);
+            $result = $exportService->exportOrders($orderIds, $options['format'], $options['method'], $options['export_options']);
 
             if (!$result['success']) {
                 throw new Exception($result['message']);
             }
 
-            $message = $this->module->trans('%d order(s) successfully exported.', [
-                '%d' => count($orderIds)
-            ]);
-
-            // Generate download URL for download method
             $downloadUrl = null;
-            if ($method === 'download' && !empty($result['file_path'])) {
+            if ($options['method'] === 'download' && !empty($result['file_path'])) {
                 $filename = basename($result['file_path']);
-                $downloadUrl = $this->context->link->getAdminLink('AdminDrSoftFrExport', true) .
-                    '&ajax=1&action=downloadFile&file=' . urlencode($filename) .
-                    '&token=' . Tools::getAdminTokenLite('AdminDrSoftFrExport');
+                $downloadUrl = $this->context->link->getAdminLink('AdminDrSoftFrExport', true)
+                    . '&ajax=1&action=downloadFile&file=' . urlencode($filename)
+                    . '&token=' . Tools::getAdminTokenLite('AdminDrSoftFrExport');
             }
 
             $this->ajaxRender(json_encode([
                 'success' => true,
-                'message' => $message,
+                'message' => $this->module->trans('%d order(s) successfully exported.', ['%d' => count($orderIds)]),
                 'file_path' => $result['file_path'] ?? null,
                 'download_url' => $downloadUrl,
                 'exported_count' => count($orderIds),
@@ -241,7 +240,6 @@ class AdminDrSoftFrExportController extends ModuleAdminController
                 throw new Exception($this->module->trans('Filename missing.'));
             }
 
-            // Security: only allow alphanumeric, underscore, hyphen, and dot
             if (!preg_match('/^[a-zA-Z0-9_\-\.]+$/', $filename)) {
                 throw new Exception($this->module->trans('Invalid filename.'));
             }
@@ -253,9 +251,8 @@ class AdminDrSoftFrExportController extends ModuleAdminController
                 throw new Exception($this->module->trans('File not found.'));
             }
 
-            // Use ExportService to download the file
             $exportService->downloadFile($filePath);
-            exit; // downloadFile() already exits, but make it explicit
+            exit;
 
         } catch (Exception $e) {
             $this->ajaxRender(json_encode([
@@ -309,11 +306,159 @@ class AdminDrSoftFrExportController extends ModuleAdminController
             }
 
             $this->ajaxRender(json_encode($result));
+
         } catch (Exception $e) {
             $this->ajaxRender(json_encode([
                 'success' => false,
                 'message' => $e->getMessage()
             ]));
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Profile CRUD actions
+    // -------------------------------------------------------------------------
+
+    protected function ajaxGetProfilesAction(): void
+    {
+        $profiles = DrSoftFrExportProfile::getAll();
+
+        $this->ajaxRender(json_encode([
+            'success' => true,
+            'profiles' => $profiles,
+        ]));
+    }
+
+    protected function ajaxSaveProfileAction(): void
+    {
+        try {
+            $id = (int)Tools::getValue('id_export_profile', 0);
+            $name = Tools::getValue('name', '');
+            $format = Tools::getValue('export_format', 'csv');
+            $method = Tools::getValue('export_method', 'download');
+            $columns = Tools::getValue('columns', '[]');
+            $columnLabels = Tools::getValue('column_labels', null);
+            $options = Tools::getValue('options', null);
+            $isDefault = (bool)Tools::getValue('is_default', false);
+
+            if (empty(trim($name))) {
+                throw new Exception($this->module->trans('Profile name is required.'));
+            }
+
+            // Validate columns JSON
+            $columnsArray = json_decode($columns, true);
+            if (!is_array($columnsArray) || empty($columnsArray)) {
+                throw new Exception($this->module->trans('At least one column must be selected.'));
+            }
+
+            // Load existing or create new
+            $profile = $id ? new DrSoftFrExportProfile($id) : new DrSoftFrExportProfile();
+
+            $profile->name = pSQL($name);
+            $profile->export_format = pSQL($format);
+            $profile->export_method = pSQL($method);
+            $profile->columns = pSQL($columns);
+            $profile->column_labels = $columnLabels ? pSQL($columnLabels) : null;
+            $profile->options = $options ? pSQL($options) : null;
+            $profile->is_default = $isDefault;
+
+            if ($isDefault) {
+                DrSoftFrExportProfile::clearDefault();
+            }
+
+            $profile->date_upd = date('Y-m-d H:i:s');
+
+            if ($id && Validate::isLoadedObject($profile)) {
+                $saved = $profile->update();
+            } else {
+                $profile->date_add = date('Y-m-d H:i:s');
+                $saved = $profile->add();
+            }
+
+            if (!$saved) {
+                throw new Exception($this->module->trans('Failed to save profile.'));
+            }
+
+            $this->ajaxRender(json_encode([
+                'success' => true,
+                'message' => $this->module->trans('Profile saved successfully.'),
+                'id' => (int)$profile->id,
+            ]));
+
+        } catch (Exception $e) {
+            $this->ajaxRender(json_encode([
+                'success' => false,
+                'message' => $e->getMessage()
+            ]));
+        }
+    }
+
+    protected function ajaxDeleteProfileAction(): void
+    {
+        try {
+            $id = (int)Tools::getValue('id_export_profile', 0);
+
+            if (!$id) {
+                throw new Exception($this->module->trans('Profile ID missing.'));
+            }
+
+            $profile = new DrSoftFrExportProfile($id);
+
+            if (!Validate::isLoadedObject($profile)) {
+                throw new Exception($this->module->trans('Profile not found.'));
+            }
+
+            if (!$profile->delete()) {
+                throw new Exception($this->module->trans('Failed to delete profile.'));
+            }
+
+            $this->ajaxRender(json_encode([
+                'success' => true,
+                'message' => $this->module->trans('Profile deleted.'),
+            ]));
+
+        } catch (Exception $e) {
+            $this->ajaxRender(json_encode([
+                'success' => false,
+                'message' => $e->getMessage()
+            ]));
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Internal helpers
+    // -------------------------------------------------------------------------
+
+    /**
+     * Resolve the effective format, method and export options.
+     *
+     * When a profile_id is provided the profile overrides the format, method
+     * and column options passed from the form.  Otherwise the raw form values
+     * are used (no column filtering = all columns exported).
+     *
+     * @param int $profileId
+     * @param string $format
+     * @param string $method
+     * @return array{format: string, method: string, export_options: array}
+     */
+    private function resolveProfileOptions(int $profileId, string $format, string $method): array
+    {
+        if ($profileId > 0) {
+            $profile = new DrSoftFrExportProfile($profileId);
+
+            if (Validate::isLoadedObject($profile)) {
+                return [
+                    'format' => $profile->export_format,
+                    'method' => $profile->export_method,
+                    'export_options' => $profile->toExportOptions(),
+                ];
+            }
+        }
+
+        return [
+            'format' => $format,
+            'method' => $method,
+            'export_options' => [],
+        ];
     }
 }

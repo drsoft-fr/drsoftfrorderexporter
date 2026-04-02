@@ -15,6 +15,7 @@
  */
 
 use DrSoftFr\Module\OrderExporter\Enum\ConfigurationEnum;
+use DrSoftFr\Module\OrderExporter\Enum\ExportFieldEnum;
 use DrSoftFr\Module\OrderExporter\Install\Installer;
 use PrestaShop\PrestaShop\Core\Grid\Column\Type\Common\DataColumn;
 
@@ -119,7 +120,9 @@ class drsoftfrorderexporter extends Module
             'module' => $this,
         ]);
 
-        $output .= $this->renderForm() . $this->fetch(_PS_MODULE_DIR_ . $this->name . '/views/templates/admin/_footer.tpl');
+        $output .= $this->renderForm();
+        $output .= $this->renderProfilesPanel();
+        $output .= $this->fetch(_PS_MODULE_DIR_ . $this->name . '/views/templates/admin/_footer.tpl');
 
         return $output;
     }
@@ -649,6 +652,32 @@ class drsoftfrorderexporter extends Module
         ]);
 
         return $this->display(__FILE__, 'views/templates/admin/order_export_button.tpl');
+    }
+
+    /**
+     * Render the export profiles management panel.
+     */
+    protected function renderProfilesPanel(): string
+    {
+        $availableFields = [];
+        foreach (ExportFieldEnum::cases() as $field) {
+            if ($field->isMetadata()) {
+                continue;
+            }
+
+            $availableFields[] = [
+                'key' => $field->value,
+                'label' => $field->label(),
+                'category' => $field->category(),
+            ];
+        }
+
+        $this->smarty->assign([
+            'ajax_url' => $this->context->link->getAdminLink('AdminDrSoftFrExport', true),
+            'available_fields' => $availableFields,
+        ]);
+
+        return $this->fetch(_PS_MODULE_DIR_ . $this->name . '/views/templates/admin/profiles.tpl');
     }
 
     public function isUsingNewTranslationSystem(): bool

@@ -11,4 +11,4 @@
 -- Deleting tables during uninstallation
 DROP TABLE IF EXISTS `PREFIX_drsoft_fr_order_exporter_order_export`;
 DROP TABLE IF EXISTS `PREFIX_drsoft_fr_order_exporter_export_history`;
-DROP TABLE IF EXISTS `PREFIX_drsoft_fr_order_exporter_export_template`;
+DROP TABLE IF EXISTS `PREFIX_drsoft_fr_order_exporter_export_profile`;
