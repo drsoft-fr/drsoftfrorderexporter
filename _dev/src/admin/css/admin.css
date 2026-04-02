@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" prefix(drsoft);
 
 /* Tell Tailwind to scan .tpl templates and PHP files for class names */
 @source "../../../../views/templates/**/*.tpl";
@@ -7,16 +7,15 @@
 @source "../../../../src/**/*.php";
 
 @theme {
-  --prefix: drsoft;
-
-  /* Custom colors for the module */
   --color-primary: #0d6efd;
   --color-success: #25b372;
-  --color-error: #dc3545;
+  --color-error:   #dc3545;
   --color-warning: #ffc107;
 }
 
-/* Custom styles for PrestaShop admin integration */
+/* --------------------------------------------------------------------------
+   Module-specific styles
+   -------------------------------------------------------------------------- */
 .test-connection-result {
   padding: 1rem;
   margin-top: 1rem;
@@ -43,10 +42,6 @@
 }
 
 @keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
 }

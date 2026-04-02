@@ -4,9 +4,11 @@ import Alpine from 'alpinejs';
  * bulkExporter — bulk export modal (order list page).
  *
  * Works with a HTMX <form> in bulk_actions.tpl.
- * Selection state is stored in Alpine.store('bulkExport') so it can be shared
- * with the trigger button, which lives outside this component's DOM scope
- * (the button is moved to the PrestaShop toolbar at runtime).
+ * The modal is opened/closed via Bootstrap's JS so the backdrop overlay
+ * is handled automatically (Bootstrap creates and removes it).
+ *
+ * Selection state lives in Alpine.store('bulkExport') so it is shared
+ * with the trigger button, which is moved outside this component's DOM scope.
  *
  * @param {string} ajaxUrl - Admin controller AJAX URL
  */
@@ -17,7 +19,6 @@ Alpine.data('bulkExporter', (ajaxUrl) => ({
   method: window.drsoftfrDefaultMethod || 'download',
   progress: 0,
 
-  // Proxy to the shared store so templates can use selectedOrders directly
   get selectedOrders() {
     return this.$store.bulkExport.selectedOrders;
   },
@@ -28,6 +29,12 @@ Alpine.data('bulkExporter', (ajaxUrl) => ({
       if (e.target.type === 'checkbox') {
         this.$store.bulkExport.updateSelection();
       }
+    });
+
+    // Reset state if Bootstrap closes the modal via Escape key or backdrop click
+    this.$refs.modal.addEventListener('hidden.bs.modal', () => {
+      this.loading = false;
+      this.progress = 0;
     });
   },
 
@@ -59,15 +66,12 @@ Alpine.data('bulkExporter', (ajaxUrl) => ({
       alert('Please select at least one order.');
       return;
     }
-    this.$refs.modal.classList.add('show');
-    this.$refs.modal.style.display = 'block';
-    document.body.classList.add('modal-open');
+    // Bootstrap handles the backdrop and aria attributes automatically
+    $(this.$refs.modal).modal('show');
   },
 
   closeModal() {
-    this.$refs.modal.classList.remove('show');
-    this.$refs.modal.style.display = 'none';
-    document.body.classList.remove('modal-open');
+    $(this.$refs.modal).modal('hide');
     this.loading = false;
     this.progress = 0;
   },
