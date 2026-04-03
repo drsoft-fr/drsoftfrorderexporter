@@ -120,7 +120,9 @@ Alpine.data('bulkExporter', (ajaxUrl) => ({
       DrSoftFrExport.handleExportResponse(response);
       setTimeout(() => {
         this.closeModal();
-        location.reload();
+        if (!response.download_url) {
+          location.reload();
+        }
       }, 2000);
     } else {
       DrSoftFrExport.showError(response.message);
