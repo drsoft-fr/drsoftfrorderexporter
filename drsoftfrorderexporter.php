@@ -247,7 +247,6 @@ class drsoftfrorderexporter extends Module
                                 ['id' => 'excel', 'name' => 'Excel (XLSX)'],
                                 ['id' => 'xml', 'name' => 'XML'],
                                 ['id' => 'json', 'name' => 'JSON'],
-                                ['id' => 'template', 'name' => $this->trans('Custom template')],
                             ],
                             'id' => 'id',
                             'name' => 'name',
