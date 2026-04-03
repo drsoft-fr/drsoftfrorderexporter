@@ -354,12 +354,12 @@ class AdminDrSoftFrExportController extends ModuleAdminController
             // Load existing or create new
             $profile = $id ? new DrSoftFrExportProfile($id) : new DrSoftFrExportProfile();
 
-            $profile->name = pSQL($name);
-            $profile->export_format = pSQL($format);
-            $profile->export_method = pSQL($method);
-            $profile->columns = pSQL($columns);
-            $profile->column_labels = $columnLabels ? pSQL($columnLabels) : null;
-            $profile->options = $options ? pSQL($options) : null;
+            $profile->name = $name;
+            $profile->export_format = $format;
+            $profile->export_method = $method;
+            $profile->columns = $columns;
+            $profile->column_labels = $columnLabels ?: null;
+            $profile->options = $options ?: null;
             $profile->is_default = $isDefault;
 
             if ($isDefault) {
