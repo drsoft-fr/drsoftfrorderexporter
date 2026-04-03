@@ -38,6 +38,8 @@ enum ConfigurationEnum
     case DRSOFT_FR_CRON_LAST_RUN;
     case DRSOFT_FR_WEBHOOK_AUTH_TYPE;
     case DRSOFT_FR_WEBHOOK_AUTH_VALUE;
+    case DRSOFT_FR_CRON_MAX_ORDER_AGE_DAYS;
+    case DRSOFT_FR_CRON_PROFILE_ID;
 
     public function default(): string|bool
     {
@@ -63,6 +65,8 @@ enum ConfigurationEnum
             self::DRSOFT_FR_CRON_LAST_RUN => '',
             self::DRSOFT_FR_WEBHOOK_AUTH_TYPE => 'None',
             self::DRSOFT_FR_WEBHOOK_AUTH_VALUE => '',
+            self::DRSOFT_FR_CRON_MAX_ORDER_AGE_DAYS => '30',
+            self::DRSOFT_FR_CRON_PROFILE_ID => '0',
         };
     }
 }

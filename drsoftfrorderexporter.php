@@ -216,6 +216,14 @@ class drsoftfrorderexporter extends Module
             ];
         }
 
+        $cronProfileOptions = [['id' => '0', 'name' => $this->trans('Global settings (no profile)')]];
+        foreach (DrSoftFrExportProfile::getAll() as $p) {
+            $cronProfileOptions[] = [
+                'id' => (string)$p['id_export_profile'],
+                'name' => $p['name'] . ' (' . strtoupper($p['export_format']) . ')',
+            ];
+        }
+
         return [
             'form' => [
                 'legend' => [
@@ -482,6 +490,25 @@ class drsoftfrorderexporter extends Module
                                 ['id' => 'daily', 'name' => $this->trans('Daily')],
                                 ['id' => 'weekly', 'name' => $this->trans('Weekly')],
                             ],
+                            'id' => 'id',
+                            'name' => 'name',
+                        ],
+                    ],
+                    [
+                        'type' => 'text',
+                        'label' => $this->trans('Maximum order age (days)'),
+                        'name' => 'DRSOFT_FR_CRON_MAX_ORDER_AGE_DAYS',
+                        'desc' => $this->trans('Only export orders newer than this number of days. Set to 0 for no limit (not recommended on large catalogs).'),
+                        'class' => 'fixed-width-sm',
+                        'suffix' => $this->trans('days'),
+                    ],
+                    [
+                        'type' => 'select',
+                        'label' => $this->trans('Export profile (CRON)'),
+                        'name' => 'DRSOFT_FR_CRON_PROFILE_ID',
+                        'desc' => $this->trans('Profile to use for automatic CRON export. "Global settings" uses the default format and method above.'),
+                        'options' => [
+                            'query' => $cronProfileOptions,
                             'id' => 'id',
                             'name' => 'name',
                         ],

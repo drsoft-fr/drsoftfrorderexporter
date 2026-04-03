@@ -19,7 +19,8 @@
       "classes/DrSoftFrExportProfile.php",
       "classes/DrSoftFrOrderExport.php",
       "classes/DrSoftFrOrderStatus.php",
-      "controllers/admin/AdminDrSoftFrExportController.php"
+      "controllers/admin/AdminDrSoftFrExportController.php",
+      "controllers/front/cron.php"
     ],
     "exclude-from-classmap": []
   },
