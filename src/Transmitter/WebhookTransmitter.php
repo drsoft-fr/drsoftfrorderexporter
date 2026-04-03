@@ -45,7 +45,7 @@ final class WebhookTransmitter
             }
 
             // Prepare the headers
-            $requestHeaders = $this->prepareHeaders($headers, $auth_type, $auth_value, $filepath);
+            $requestHeaders = $this->prepareHeaders($headers, $auth_type, $auth_value);
 
             // Prepare the body
             $body = $this->prepareBody($filepath, $send_as);
@@ -112,8 +112,7 @@ final class WebhookTransmitter
     protected function prepareHeaders(
         array            $customHeaders,
         string|bool|null $authType,
-        string|bool|null $authValue,
-        string           $filepath
+        string|bool|null $authValue
     ): array
     {
         $headers = [
@@ -156,7 +155,6 @@ final class WebhookTransmitter
     ): string|array|bool
     {
         $fileContent = file_get_contents($filepath);
-        $extension = strtolower(pathinfo($filepath, PATHINFO_EXTENSION));
 
         switch ($sendAs) {
             case 'raw':
@@ -291,7 +289,7 @@ final class WebhookTransmitter
             }
 
             // Prepare the headers
-            $requestHeaders = $this->prepareHeaders($headers, $authType, $authValue, '');
+            $requestHeaders = $this->prepareHeaders($headers, $authType, $authValue);
 
             // Send a test payload
             $testPayload = json_encode([
