@@ -35,6 +35,7 @@ enum ConfigurationEnum
     case DRSOFT_FR_WEBHOOK_METHOD;
     case DRSOFT_FR_CRON_ENABLED;
     case DRSOFT_FR_CRON_FREQUENCY;
+    case DRSOFT_FR_CRON_LAST_RUN;
     case DRSOFT_FR_WEBHOOK_AUTH_TYPE;
     case DRSOFT_FR_WEBHOOK_AUTH_VALUE;
 
@@ -59,6 +60,7 @@ enum ConfigurationEnum
             self::DRSOFT_FR_WEBHOOK_METHOD => 'POST',
             self::DRSOFT_FR_CRON_ENABLED => false,
             self::DRSOFT_FR_CRON_FREQUENCY => 'daily',
+            self::DRSOFT_FR_CRON_LAST_RUN => '',
             self::DRSOFT_FR_WEBHOOK_AUTH_TYPE => 'None',
             self::DRSOFT_FR_WEBHOOK_AUTH_VALUE => '',
         };
