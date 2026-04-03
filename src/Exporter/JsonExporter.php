@@ -11,6 +11,8 @@
  * @license   http://opensource.org/licenses/afl-3.0.php  Academic Free License (AFL 3.0)
  */
 
+declare(strict_types=1);
+
 namespace DrSoftFr\Module\OrderExporter\Exporter;
 
 use Configuration;
@@ -22,15 +24,37 @@ if (!defined('_PS_VERSION_')) {
     exit;
 }
 
-final class JsonExporter
+/**
+ * JSON exporter.
+ *
+ * When a profile defines a column selection (options['columns']):
+ *   → Outputs a flat array of objects, one entry per product line,
+ *     keyed by the column headers. Consistent with CSV/Excel output.
+ *     Custom fixed-value columns (__custom_N) are also included.
+ *
+ * When no column selection is active:
+ *   → Outputs the full raw order structure (backward-compatible).
+ *
+ * Supported options:
+ *  - columns        string[]  Ordered column keys (from profile)
+ *  - custom_headers string[]  Pre-built header labels (from profile)
+ *  - custom_columns array     [{label, value}] fixed-value columns
+ *  - pretty_print   bool      Pretty-print JSON (default: true)
+ */
+final class JsonExporter extends AbstractExporter
 {
     public function export(array $ordersData, string $filepath, array $options = []): bool
     {
         try {
-            // Formatting options
             $prettyPrint = !isset($options['pretty_print']) || $options['pretty_print'];
+            $hasColumns = isset($options['columns']) && is_array($options['columns']) && !empty($options['columns']);
 
-            // Prepare the JSON structure
+            if ($hasColumns) {
+                $rows = $this->buildRows($ordersData, $options);
+            } else {
+                $rows = $ordersData;
+            }
+
             $data = [
                 'metadata' => [
                     'export_date' => date('Y-m-d H:i:s'),
@@ -39,25 +63,20 @@ final class JsonExporter
                     'shop_url' => Context::getContext()->shop->getBaseURL(true),
                     'format_version' => '1.0',
                 ],
-                'orders' => $ordersData,
+                'orders' => $rows,
             ];
 
-            // Encode to JSON
-            $jsonOptions = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+            $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
             if ($prettyPrint) {
-                $jsonOptions |= JSON_PRETTY_PRINT;
+                $flags |= JSON_PRETTY_PRINT;
             }
 
-            $json = json_encode($data, $jsonOptions);
-
+            $json = json_encode($data, $flags);
             if ($json === false) {
-                throw new Exception('Error during JSON encoding: ' . json_last_error_msg());
+                throw new Exception('JSON encoding error: ' . json_last_error_msg());
             }
 
-            // Save
-            $result = file_put_contents($filepath, $json);
-
-            return $result !== false;
+            return file_put_contents($filepath, $json) !== false;
 
         } catch (Exception $e) {
             if (Configuration::get('DRSOFT_FR_ENABLE_LOGS')) {
@@ -72,5 +91,28 @@ final class JsonExporter
             }
             return false;
         }
+    }
+
+    /**
+     * Build a flat array of objects (one per product line) aligned to selected columns.
+     * Keys are the header labels so the JSON is immediately readable.
+     *
+     * @param array $ordersData
+     * @param array $options
+     * @return array
+     */
+    private function buildRows(array $ordersData, array $options): array
+    {
+        $headers = $this->getHeaders($options);
+        $rows = [];
+
+        foreach ($ordersData as $orderData) {
+            foreach ($orderData['products'] as $product) {
+                $values = $this->formatRow($orderData, $product, $options);
+                $rows[] = array_combine($headers, $values);
+            }
+        }
+
+        return $rows;
     }
 }
