@@ -19,6 +19,7 @@ import './stores/bulk-export';
 
 // Components
 import './components/connection-tester';
+import './components/export-cleaner';
 import './components/order-exporter';
 import './components/bulk-exporter';
 import './components/profile-manager';
