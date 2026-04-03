@@ -171,6 +171,7 @@ class DrSoftFrOrderExport
     public static function getOrdersData(array $orderIds): array
     {
         $ordersData = [];
+        $langId = (int)Configuration::get('PS_LANG_DEFAULT');
 
         foreach ($orderIds as $orderId) {
             $order = new Order((int)$orderId);
@@ -190,7 +191,7 @@ class DrSoftFrOrderExport
 
             // Payment and delivery information
             $carrier = new Carrier((int)$order->id_carrier);
-            $orderState = new OrderState((int)$order->getCurrentState(), Configuration::get('PS_LANG_DEFAULT'));
+            $orderState = new OrderState((int)$order->getCurrentState(), $langId);
 
             // Order products
             $products = $order->getProducts();
@@ -260,9 +261,9 @@ class DrSoftFrOrderExport
                     'address2' => $addressDelivery->address2,
                     'postcode' => $addressDelivery->postcode,
                     'city' => $addressDelivery->city,
-                    'country' => is_array($countryDelivery->name) ? ($countryDelivery->name[Configuration::get('PS_LANG_DEFAULT')] ?? '') : $countryDelivery->name,
+                    'country' => is_array($countryDelivery->name) ? ($countryDelivery->name[$langId] ?? '') : $countryDelivery->name,
                     'country_iso' => $countryDelivery->iso_code,
-                    'state' => $stateDelivery ? (is_array($stateDelivery->name) ? ($stateDelivery->name[Configuration::get('PS_LANG_DEFAULT')] ?? '') : $stateDelivery->name) : '',
+                    'state' => $stateDelivery ? (is_array($stateDelivery->name) ? ($stateDelivery->name[$langId] ?? '') : $stateDelivery->name) : '',
                     'phone' => $addressDelivery->phone,
                     'phone_mobile' => $addressDelivery->phone_mobile,
                     'vat_number' => $addressDelivery->vat_number,
@@ -277,22 +278,22 @@ class DrSoftFrOrderExport
                     'address2' => $addressInvoice->address2,
                     'postcode' => $addressInvoice->postcode,
                     'city' => $addressInvoice->city,
-                    'country' => is_array($countryInvoice->name) ? ($countryInvoice->name[Configuration::get('PS_LANG_DEFAULT')] ?? '') : $countryInvoice->name,
+                    'country' => is_array($countryInvoice->name) ? ($countryInvoice->name[$langId] ?? '') : $countryInvoice->name,
                     'country_iso' => $countryInvoice->iso_code,
-                    'state' => $stateInvoice ? (is_array($stateInvoice->name) ? ($stateInvoice->name[Configuration::get('PS_LANG_DEFAULT')] ?? '') : $stateInvoice->name) : '',
+                    'state' => $stateInvoice ? (is_array($stateInvoice->name) ? ($stateInvoice->name[$langId] ?? '') : $stateInvoice->name) : '',
                     'phone' => $addressInvoice->phone,
                     'phone_mobile' => $addressInvoice->phone_mobile,
                     'vat_number' => $addressInvoice->vat_number,
                     'dni' => $addressInvoice->dni,
                 ],
                 'carrier' => [
-                    'name' => is_array($carrier->name) ? ($carrier->name[Configuration::get('PS_LANG_DEFAULT')] ?? '') : $carrier->name,
-                    'delay' => is_array($carrier->delay) ? ($carrier->delay[Configuration::get('PS_LANG_DEFAULT')] ?? '') : $carrier->delay,
+                    'name' => is_array($carrier->name) ? ($carrier->name[$langId] ?? '') : $carrier->name,
+                    'delay' => is_array($carrier->delay) ? ($carrier->delay[$langId] ?? '') : $carrier->delay,
                     'tracking_url' => $order->getWsShippingNumber(),
                 ],
                 'order_state' => [
                     'id' => $orderState->id,
-                    'name' => is_array($orderState->name) ? ($orderState->name[Configuration::get('PS_LANG_DEFAULT')] ?? '') : $orderState->name,
+                    'name' => is_array($orderState->name) ? ($orderState->name[$langId] ?? '') : $orderState->name,
                 ],
                 'products' => $productsData,
             ];
