@@ -76,7 +76,7 @@ Alpine.data('orderExporter', (orderId, ajaxUrl) => ({
   },
 
   handleExportError() {
-    DrSoftFrExport.showError("Erreur lors de l'export de la commande.");
+    DrSoftFrExport.showError('An error occurred during order export.');
     this.loading = false;
   },
 
@@ -84,7 +84,7 @@ Alpine.data('orderExporter', (orderId, ajaxUrl) => ({
   resetStatus() {
     if (
       !confirm(
-        "Êtes-vous sûr de vouloir réinitialiser le statut d'export de cette commande ?"
+        'Are you sure you want to reset the export status of this order?'
       )
     )
       return;
