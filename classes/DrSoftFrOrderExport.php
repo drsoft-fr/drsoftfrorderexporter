@@ -198,8 +198,6 @@ class DrSoftFrOrderExport
             $productsData = [];
 
             foreach ($products as $product) {
-                $productObj = new Product((int)$product['product_id']);
-
                 $productsData[] = [
                     'reference' => $product['product_reference'],
                     'ean13' => $product['product_ean13'],
