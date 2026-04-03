@@ -40,12 +40,7 @@ enum ExportFormat: string
      */
     public function mimeType(): string
     {
-        return match ($this) {
-            self::CSV => 'text/csv',
-            self::EXCEL => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            self::XML => 'application/xml',
-            self::JSON => 'application/json',
-        };
+        return MimeTypeEnum::fromExtension($this->extension());
     }
 
     /**

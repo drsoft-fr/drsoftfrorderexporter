@@ -14,6 +14,7 @@
 namespace DrSoftFr\Module\OrderExporter\Transmitter;
 
 use Configuration;
+use DrSoftFr\Module\OrderExporter\Enum\MimeTypeEnum;
 use Exception;
 use PrestaShopLogger;
 
@@ -166,7 +167,7 @@ final class WebhookTransmitter
                 return json_encode([
                     'filename' => basename($filepath),
                     'content' => base64_encode($fileContent),
-                    'mimetype' => $this->getMimeType($filepath),
+                    'mimetype' => MimeTypeEnum::fromFilepath($filepath),
                     'size' => filesize($filepath),
                     'timestamp' => time(),
                 ]);
@@ -178,7 +179,7 @@ final class WebhookTransmitter
             case 'multipart':
                 // Prepare for multipart/form-data
                 return [
-                    'file' => new \CURLFile($filepath, $this->getMimeType($filepath), basename($filepath))
+                    'file' => new \CURLFile($filepath, MimeTypeEnum::fromFilepath($filepath), basename($filepath))
                 ];
 
             case 'file':
@@ -244,35 +245,6 @@ final class WebhookTransmitter
             'http_code' => $httpCode,
             'body' => $response !== false ? $response : '',
         ];
-    }
-
-    protected function getMimeType(string $filepath): string
-    {
-        $extension = strtolower(pathinfo($filepath, PATHINFO_EXTENSION));
-
-        $mimeTypes = [
-            'csv' => 'text/csv',
-            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'xls' => 'application/vnd.ms-excel',
-            'xml' => 'application/xml',
-            'json' => 'application/json',
-            'txt' => 'text/plain',
-            'pdf' => 'application/pdf',
-        ];
-
-        if (isset($mimeTypes[$extension])) {
-            return $mimeTypes[$extension];
-        }
-
-        // Use finfo if available
-        if (function_exists('finfo_open')) {
-            $finfo = finfo_open(FILEINFO_MIME_TYPE);
-            $mimeType = finfo_file($finfo, $filepath);
-            finfo_close($finfo);
-            return $mimeType;
-        }
-
-        return 'application/octet-stream';
     }
 
     public function testWebhook(array $config): array

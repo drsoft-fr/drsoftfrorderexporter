@@ -14,6 +14,7 @@
 namespace DrSoftFr\Module\OrderExporter\Transmitter;
 
 use Configuration;
+use DrSoftFr\Module\OrderExporter\Enum\MimeTypeEnum;
 use Exception;
 use InvalidArgumentException;
 use Mail;
@@ -57,7 +58,7 @@ final class EmailTransmitter
             $fileAttachment = [
                 'content' => file_get_contents($filepath),
                 'name' => $filename,
-                'mime' => $this->getMimeType($filepath),
+                'mime' => MimeTypeEnum::fromFilepath($filepath),
             ];
 
             // Send the email via the PrestaShop system
@@ -129,35 +130,6 @@ final class EmailTransmitter
         $result = $bytes / pow(1024, $pow);
 
         return round($result, $precision) . ' ' . $units[$pow];
-    }
-
-    protected function getMimeType(string $filepath): string
-    {
-        $extension = strtolower(pathinfo($filepath, PATHINFO_EXTENSION));
-
-        $mimeTypes = [
-            'csv' => 'text/csv',
-            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'xls' => 'application/vnd.ms-excel',
-            'xml' => 'application/xml',
-            'json' => 'application/json',
-            'txt' => 'text/plain',
-            'pdf' => 'application/pdf',
-        ];
-
-        if (isset($mimeTypes[$extension])) {
-            return $mimeTypes[$extension];
-        }
-
-        // Utiliser finfo si disponible
-        if (function_exists('finfo_open')) {
-            $finfo = finfo_open(FILEINFO_MIME_TYPE);
-            $mimeType = finfo_file($finfo, $filepath);
-            finfo_close($finfo);
-            return $mimeType;
-        }
-
-        return 'application/octet-stream';
     }
 
     /**
