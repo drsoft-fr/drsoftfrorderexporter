@@ -125,7 +125,8 @@ class DrsoftfrorderexporterCronModuleFrontController extends ModuleFrontControll
             }
 
             // Clean up old export files
-            $exportService->cleanOldExports();
+            $retentionDays = (int)Configuration::get('DRSOFT_FR_EXPORT_RETENTION_DAYS') ?: 7;
+            $exportService->cleanOldExports($retentionDays);
 
             // Log the execution
             if (Configuration::get('DRSOFT_FR_ENABLE_LOGS')) {

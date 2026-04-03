@@ -520,6 +520,29 @@ class drsoftfrorderexporter extends Module
                         'html_content' => '<h3>' . $this->trans('Data management') . '</h3><hr>',
                     ],
                     [
+                        'type' => 'text',
+                        'label' => $this->trans('Export file retention (days)'),
+                        'name' => 'DRSOFT_FR_EXPORT_RETENTION_DAYS',
+                        'desc' => $this->trans('Export files older than this number of days will be automatically deleted by the CRON. Set to 0 to disable automatic cleanup.'),
+                        'class' => 'fixed-width-sm',
+                        'suffix' => $this->trans('days'),
+                    ],
+                    [
+                        'type' => 'html',
+                        'name' => '',
+                        'html_content' => '<div x-data="exportCleaner()">
+                            <button type="button" class="btn btn-default" @click="clean()" x-bind:disabled="cleaning">
+                                <i class="material-icons" x-bind:class="{ \'drsoft-fr-loading\': cleaning }">delete_sweep</i>
+                                <span x-show="!cleaning">' . $this->trans('Clean export files now') . '</span>
+                                <span x-show="cleaning">' . $this->trans('Cleaning...') . '</span>
+                            </button>
+                            <div x-show="result" x-bind:class="resultType === \'success\' ? \'test-connection-result success\' : \'test-connection-result error\'" style="margin-top:8px">
+                                <i class="material-icons" x-text="resultType === \'success\' ? \'check_circle\' : \'error\'"></i>
+                                <span x-text="result"></span>
+                            </div>
+                        </div>',
+                    ],
+                    [
                         'type' => 'switch',
                         'label' => $this->trans('Delete data upon uninstallation'),
                         'name' => 'DRSOFT_FR_DELETE_DATA_ON_UNINSTALL',

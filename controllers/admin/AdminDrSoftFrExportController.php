@@ -262,6 +262,26 @@ class AdminDrSoftFrExportController extends ModuleAdminController
         }
     }
 
+    protected function ajaxCleanExportsAction(): void
+    {
+        try {
+            $days = (int)Configuration::get('DRSOFT_FR_EXPORT_RETENTION_DAYS') ?: 7;
+            $exportService = new ExportService();
+            $count = $exportService->cleanOldExports($days);
+
+            $this->ajaxRender(json_encode([
+                'success' => true,
+                'message' => sprintf('%d file(s) deleted (files older than %d days).', $count, $days),
+                'count' => $count,
+            ]));
+        } catch (Exception $e) {
+            $this->ajaxRender(json_encode([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ]));
+        }
+    }
+
     protected function ajaxTestConnectionAction(): void
     {
         try {
