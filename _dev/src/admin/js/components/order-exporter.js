@@ -65,9 +65,12 @@ Alpine.data('orderExporter', (orderId, ajaxUrl) => ({
     }
 
     if (response.success) {
+      this.confirmReexport = false;
       DrSoftFrExport.handleExportResponse(response);
       if (!response.download_url) {
         setTimeout(() => location.reload(), 2000);
+      } else {
+        this.loading = false;
       }
     } else {
       DrSoftFrExport.showError(response.message);
