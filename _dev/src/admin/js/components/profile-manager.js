@@ -4,7 +4,12 @@ import Alpine from 'alpinejs';
  * profileManager — export profile CRUD panel (module config page).
  *
  * Manages the full profile lifecycle: list, create, edit, delete.
- * Provides a column selector grouped by category with optional custom labels.
+ *
+ * Features:
+ *  - Column selection grouped by category with optional custom labels
+ *  - Column reordering (↑ / ↓)
+ *  - Custom columns with a fixed value (appended as __custom_N in the columns array)
+ *  - CSV-specific configuration: separator and line ending
  *
  * @param {string} ajaxUrl        - Admin controller AJAX URL
  * @param {Array}  availableFields - Array of {key, label, category} from ExportFieldEnum
@@ -13,10 +18,10 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
   ajaxUrl,
   availableFields,
 
-  // List view state
+  // List view
   profiles: [],
 
-  // Form view state
+  // Form view
   showForm: false,
   saving: false,
   editingId: null,
@@ -26,16 +31,19 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
     export_format: 'csv',
     export_method: 'download',
     is_default: false,
-    columns: [],       // array of selected field keys (ordered)
-    customLabels: {},  // { [key]: string } — override column header
+    /** Ordered array of column keys (ExportFieldEnum values + '__custom_N'). */
+    columns: [],
+    /** { [key]: string } — custom header label for regular columns. */
+    customLabels: {},
+    /** [{label: string, value: string}] — fixed-value custom columns. */
+    customColumns: [],
+    /** CSV-specific options. */
+    csvDelimiter: ';',
+    csvLineEnding: '\n',
   },
 
   // ── Computed ──────────────────────────────────────────────────────────────
 
-  /**
-   * Fields grouped by category, preserving declaration order within each group.
-   * Returns { [category]: [{key, label, category}] }
-   */
   get fieldsByCategory() {
     return this.availableFields.reduce((acc, field) => {
       const cat = field.category || 'Other';
@@ -65,11 +73,7 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
   },
 
   parseColumns(json) {
-    try {
-      return JSON.parse(json) || [];
-    } catch {
-      return [];
-    }
+    try { return JSON.parse(json) || []; } catch { return []; }
   },
 
   // ── Form helpers ──────────────────────────────────────────────────────────
@@ -83,19 +87,22 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
       is_default: false,
       columns: [],
       customLabels: {},
+      customColumns: [],
+      csvDelimiter: ';',
+      csvLineEnding: '\n',
     };
     this.showForm = true;
   },
 
   editProfile(profile) {
     this.editingId = profile.id_export_profile;
+
     const cols = this.parseColumns(profile.columns);
     let labels = {};
-    try {
-      labels = JSON.parse(profile.column_labels || '{}') || {};
-    } catch {
-      labels = {};
-    }
+    try { labels = JSON.parse(profile.column_labels || '{}') || {}; } catch { labels = {}; }
+
+    let opts = {};
+    try { opts = JSON.parse(profile.options || '{}') || {}; } catch { opts = {}; }
 
     this.form = {
       name: profile.name,
@@ -104,6 +111,9 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
       is_default: parseInt(profile.is_default || '') === 1,
       columns: cols,
       customLabels: labels,
+      customColumns: opts.custom_columns || [],
+      csvDelimiter: opts.delimiter || ';',
+      csvLineEnding: opts.line_ending || '\n',
     };
     this.showForm = true;
   },
@@ -129,21 +139,16 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
     }
   },
 
-  // Count how many fields in a category are currently selected
   countSelectedInCategory(fields) {
     return fields.filter((f) => this.form.columns.includes(f.key)).length;
   },
 
-  // Select all fields in a category
   selectCategory(fields) {
     fields.forEach((f) => {
-      if (!this.form.columns.includes(f.key)) {
-        this.form.columns.push(f.key);
-      }
+      if (!this.form.columns.includes(f.key)) this.form.columns.push(f.key);
     });
   },
 
-  // Deselect all fields in a category
   deselectCategory(fields) {
     fields.forEach((f) => {
       const idx = this.form.columns.indexOf(f.key);
@@ -154,12 +159,10 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
     });
   },
 
-  // Select every available field
   selectAllColumns() {
     this.form.columns = this.availableFields.map((f) => f.key);
   },
 
-  // Deselect everything
   deselectAllColumns() {
     this.form.columns = [];
     this.form.customLabels = {};
@@ -177,6 +180,66 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
     }
   },
 
+  // ── Column reordering ─────────────────────────────────────────────────────
+
+  /**
+   * Return a display name for any column key (regular or custom).
+   * Used in the reorder panel.
+   */
+  getColumnDisplayName(key) {
+    if (key.startsWith('__custom_')) {
+      const idx = parseInt(key.slice(9), 10);
+      const col = this.form.customColumns[idx];
+      return col?.label ? `[Fixed] ${col.label}` : `[Fixed] column ${idx + 1}`;
+    }
+    const customLabel = this.form.customLabels[key];
+    if (customLabel) return customLabel;
+    const field = this.availableFields.find((f) => f.key === key);
+    return field?.label || key;
+  },
+
+  moveColumnUp(idx) {
+    if (idx === 0) return;
+    const cols = this.form.columns;
+    [cols[idx - 1], cols[idx]] = [cols[idx], cols[idx - 1]];
+  },
+
+  moveColumnDown(idx) {
+    const cols = this.form.columns;
+    if (idx >= cols.length - 1) return;
+    [cols[idx], cols[idx + 1]] = [cols[idx + 1], cols[idx]];
+  },
+
+  // ── Custom columns ────────────────────────────────────────────────────────
+
+  addCustomColumn() {
+    const idx = this.form.customColumns.length;
+    this.form.customColumns.push({ label: '', value: '' });
+    this.form.columns.push(`__custom_${idx}`);
+  },
+
+  removeCustomColumn(idx) {
+    const key = `__custom_${idx}`;
+
+    // Remove from columns order
+    const colIdx = this.form.columns.indexOf(key);
+    if (colIdx !== -1) this.form.columns.splice(colIdx, 1);
+
+    // Remove from customColumns
+    this.form.customColumns.splice(idx, 1);
+
+    // Re-number remaining __custom_* keys in the columns array
+    for (let i = 0; i < this.form.columns.length; i++) {
+      const match = this.form.columns[i].match(/^__custom_(\d+)$/);
+      if (match) {
+        const n = parseInt(match[1], 10);
+        if (n > idx) {
+          this.form.columns[i] = `__custom_${n - 1}`;
+        }
+      }
+    }
+  },
+
   // ── Save / Delete ─────────────────────────────────────────────────────────
 
   async saveProfile() {
@@ -184,14 +247,36 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
       DrSoftFrExport.showError('Profile name is required.');
       return;
     }
-    if (this.form.columns.length === 0) {
+
+    const regularColumns = this.form.columns.filter((k) => !k.startsWith('__custom_'));
+    if (regularColumns.length === 0 && this.form.customColumns.length === 0) {
       DrSoftFrExport.showError('Please select at least one column.');
       return;
+    }
+
+    for (const col of this.form.customColumns) {
+      if (!col.label.trim()) {
+        DrSoftFrExport.showError('Each custom column must have a label.');
+        return;
+      }
     }
 
     this.saving = true;
 
     try {
+      // Build options JSON
+      const options = {};
+      if (this.form.export_format === 'csv') {
+        options.delimiter = this.form.csvDelimiter;
+        options.line_ending = this.form.csvLineEnding;
+      }
+      if (this.form.customColumns.length > 0) {
+        options.custom_columns = this.form.customColumns.map((c) => ({
+          label: c.label.trim(),
+          value: c.value,
+        }));
+      }
+
       const body = new URLSearchParams({
         ajax: '1',
         action: 'saveProfile',
@@ -201,11 +286,10 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
         is_default: this.form.is_default ? '1' : '0',
         columns: JSON.stringify(this.form.columns),
         column_labels: JSON.stringify(this.form.customLabels),
+        options: JSON.stringify(options),
       });
 
-      if (this.editingId) {
-        body.set('id_export_profile', this.editingId);
-      }
+      if (this.editingId) body.set('id_export_profile', this.editingId);
 
       const response = await fetch(this.ajaxUrl, {
         method: 'POST',

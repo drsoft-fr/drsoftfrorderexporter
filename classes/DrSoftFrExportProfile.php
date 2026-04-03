@@ -152,11 +152,13 @@ class DrSoftFrExportProfile extends ObjectModel
 
     /**
      * Build the $options array expected by the exporters:
-     *   'columns'        => string[]
-     *   'custom_headers' => string[]  (ordered, matching columns)
+     *   'columns'        => string[]   — ordered column keys (may include __custom_N)
+     *   'custom_headers' => string[]   — ordered labels matching columns
+     *   'custom_columns' => array      — [{label, value}] for fixed-value columns
+     *   + any format-specific options (delimiter, line_ending, …) from $extra
      *
-     * Falls back to the ExportFieldEnum default label when no custom label is set,
-     * so the exported header is always human-readable (e.g. "Order ID" not "order_id").
+     * Falls back to ExportFieldEnum default label when no custom label is provided.
+     * For __custom_N keys the label comes from extra['custom_columns'][N]['label'].
      *
      * @return array
      */
@@ -166,10 +168,14 @@ class DrSoftFrExportProfile extends ObjectModel
         $labels = $this->getColumnLabels();
         $extra = $this->getOptions();
         $defaultLabels = \DrSoftFr\Module\OrderExporter\Enum\ExportFieldEnum::toArray();
+        $customColumns = $extra['custom_columns'] ?? [];
 
         $customHeaders = [];
         foreach ($columns as $key) {
-            if (isset($labels[$key]) && $labels[$key] !== '') {
+            if (str_starts_with($key, '__custom_')) {
+                $idx = (int)substr($key, 9);
+                $customHeaders[] = $customColumns[$idx]['label'] ?? '';
+            } elseif (isset($labels[$key]) && $labels[$key] !== '') {
                 $customHeaders[] = $labels[$key];
             } else {
                 $customHeaders[] = $defaultLabels[$key] ?? $key;
