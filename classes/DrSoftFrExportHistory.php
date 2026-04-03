@@ -77,11 +77,11 @@ class DrSoftFrExportHistory extends ObjectModel
     {
         $history = new self();
         $history->id_order = (int)$idOrder;
-        $history->export_format = pSQL($format);
-        $history->export_method = pSQL($method);
-        $history->file_path = $filePath ? pSQL($filePath) : null;
-        $history->status = pSQL($status);
-        $history->error_message = $errorMessage ? pSQL($errorMessage) : null;
+        $history->export_format = $format;
+        $history->export_method = $method;
+        $history->file_path = $filePath;
+        $history->status = $status;
+        $history->error_message = $errorMessage;
 
         // Get employee ID safely
         if ($exportedBy) {
