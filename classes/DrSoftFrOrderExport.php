@@ -104,17 +104,11 @@ class DrSoftFrOrderExport
                 throw new Exception('Error transmitting file.');
             }
 
-            // Update statuses and history
+            // Update statuses (one UPSERT per order) and batch-insert history
             foreach ($orderIds as $orderId) {
                 DrSoftFrOrderStatus::updateOrderExportStatus($orderId, ExportStatusEnum::SENT);
-                DrSoftFrExportHistory::addEntry(
-                    $orderId,
-                    $formatEnum->value,
-                    $methodEnum->value,
-                    'success',
-                    $filePath
-                );
             }
+            DrSoftFrExportHistory::addEntries($orderIds, $formatEnum->value, $methodEnum->value, 'success', $filePath);
 
             $result['success'] = true;
             $result['message'] = sprintf(
@@ -139,22 +133,11 @@ class DrSoftFrOrderExport
                 );
             }
 
-            // Update error status
+            // Update error status and batch-insert history
             foreach ($orderIds as $orderId) {
-                DrSoftFrOrderStatus::updateOrderExportStatus(
-                    $orderId,
-                    ExportStatusEnum::ERROR,
-                    $e->getMessage()
-                );
-                DrSoftFrExportHistory::addEntry(
-                    $orderId,
-                    $formatEnum->value,
-                    $methodEnum->value,
-                    'error',
-                    null,
-                    $e->getMessage()
-                );
+                DrSoftFrOrderStatus::updateOrderExportStatus($orderId, ExportStatusEnum::ERROR, $e->getMessage());
             }
+            DrSoftFrExportHistory::addEntries($orderIds, $formatEnum->value, $methodEnum->value, 'error', null, $e->getMessage());
         }
 
         return $result;

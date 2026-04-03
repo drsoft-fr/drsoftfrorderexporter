@@ -97,6 +97,64 @@ class DrSoftFrExportHistory extends ObjectModel
     }
 
     /**
+     * Insert multiple history entries in a single query.
+     * Use this instead of calling addEntry() in a loop for bulk exports.
+     *
+     * @param int[] $orderIds Order IDs
+     * @param string $format Export format value
+     * @param string $method Export method value
+     * @param string $status 'success' | 'error'
+     * @param string|null $filePath Generated file path
+     * @param string|null $errorMessage Error message if failed
+     * @param int|null $exportedBy Employee ID (auto-detected if null)
+     */
+    public static function addEntries(
+        array   $orderIds,
+        string  $format,
+        string  $method,
+        string  $status,
+        ?string $filePath = null,
+        ?string $errorMessage = null,
+        ?int    $exportedBy = null
+    ): bool
+    {
+        if (empty($orderIds)) {
+            return true;
+        }
+
+        if ($exportedBy === null) {
+            $employee = Context::getContext()->employee;
+            $exportedBy = $employee ? (int)$employee->id : null;
+        }
+
+        $now = pSQL(date('Y-m-d H:i:s'));
+        $filePathSql = $filePath ? '"' . pSQL($filePath) . '"' : 'NULL';
+        $errorSql = $errorMessage ? '"' . pSQL($errorMessage) . '"' : 'NULL';
+        $employeeSql = $exportedBy ? (int)$exportedBy : 'NULL';
+
+        $rows = [];
+        foreach ($orderIds as $orderId) {
+            $rows[] = sprintf(
+                '(%d, "%s", "%s", %s, "%s", %s, %s, "%s")',
+                (int)$orderId,
+                pSQL($format),
+                pSQL($method),
+                $filePathSql,
+                pSQL($status),
+                $errorSql,
+                $employeeSql,
+                $now
+            );
+        }
+
+        return Db::getInstance()->execute(
+            'INSERT INTO `' . _DB_PREFIX_ . 'drsoft_fr_order_exporter_export_history`
+             (`id_order`, `export_format`, `export_method`, `file_path`, `status`, `error_message`, `exported_by`, `date_add`)
+             VALUES ' . implode(', ', $rows)
+        );
+    }
+
+    /**
      * Get order export history
      *
      * @param int $idOrder Order ID
