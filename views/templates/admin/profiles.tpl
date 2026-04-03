@@ -11,7 +11,7 @@
  *}
 
 <script>
-window.drsoftfrAvailableFields = {$available_fields|json_encode nofilter};
+    window.drsoftfrAvailableFields = {$available_fields|json_encode nofilter};
 </script>
 
 <div class="panel" id="drsoft-fr-profiles-panel"
@@ -44,45 +44,46 @@ window.drsoftfrAvailableFields = {$available_fields|json_encode nofilter};
 
             <table class="table table-striped" x-show="profiles.length > 0">
                 <thead>
-                    <tr>
-                        <th>{l s='Name' mod='drsoftfrorderexporter'}</th>
-                        <th>{l s='Format' mod='drsoftfrorderexporter'}</th>
-                        <th>{l s='Method' mod='drsoftfrorderexporter'}</th>
-                        <th>{l s='Columns' mod='drsoftfrorderexporter'}</th>
-                        <th>{l s='Default' mod='drsoftfrorderexporter'}</th>
-                        <th>{l s='Actions' mod='drsoftfrorderexporter'}</th>
-                    </tr>
+                <tr>
+                    <th>{l s='Name' mod='drsoftfrorderexporter'}</th>
+                    <th>{l s='Format' mod='drsoftfrorderexporter'}</th>
+                    <th>{l s='Method' mod='drsoftfrorderexporter'}</th>
+                    <th>{l s='Columns' mod='drsoftfrorderexporter'}</th>
+                    <th>{l s='Default' mod='drsoftfrorderexporter'}</th>
+                    <th>{l s='Actions' mod='drsoftfrorderexporter'}</th>
+                </tr>
                 </thead>
                 <tbody>
-                    <template x-for="profile in profiles" :key="profile.id_export_profile">
-                        <tr>
-                            <td x-text="profile.name"></td>
-                            <td>
-                                <span class="badge badge-info" x-text="profile.export_format.toUpperCase()"></span>
-                            </td>
-                            <td x-text="profile.export_method"></td>
-                            <td>
+                <template x-for="profile in profiles" :key="profile.id_export_profile">
+                    <tr>
+                        <td x-text="profile.name"></td>
+                        <td>
+                            <span class="badge badge-info" x-text="profile.export_format.toUpperCase()"></span>
+                        </td>
+                        <td x-text="profile.export_method"></td>
+                        <td>
                                 <span class="badge badge-secondary"
                                       x-text="parseColumns(profile.columns).length + ' {l s='col.' mod='drsoftfrorderexporter'}'">
                                 </span>
-                            </td>
-                            <td>
-                                <span x-show="profile.is_default == 1" class="badge badge-success">
+                        </td>
+                        <td>
+                                <span x-show="parseInt(profile.is_default) === 1" class="badge badge-success">
                                     {l s='Yes' mod='drsoftfrorderexporter'}
                                 </span>
-                            </td>
-                            <td>
-                                <button type="button" class="btn btn-default btn-xs" @click="editProfile(profile)">
-                                    <i class="icon-pencil"></i>
-                                    {l s='Edit' mod='drsoftfrorderexporter'}
-                                </button>
-                                <button type="button" class="btn btn-danger btn-xs" @click="deleteProfile(profile.id_export_profile)">
-                                    <i class="icon-trash"></i>
-                                    {l s='Delete' mod='drsoftfrorderexporter'}
-                                </button>
-                            </td>
-                        </tr>
-                    </template>
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-default btn-xs" @click="editProfile(profile)">
+                                <i class="icon-pencil"></i>
+                                {l s='Edit' mod='drsoftfrorderexporter'}
+                            </button>
+                            <button type="button" class="btn btn-danger btn-xs"
+                                    @click="deleteProfile(profile.id_export_profile)">
+                                <i class="icon-trash"></i>
+                                {l s='Delete' mod='drsoftfrorderexporter'}
+                            </button>
+                        </td>
+                    </tr>
+                </template>
                 </tbody>
             </table>
         </div>
@@ -136,55 +137,122 @@ window.drsoftfrAvailableFields = {$available_fields|json_encode nofilter};
                 </div>
             </div>
 
-            {* Column selection *}
+            {* ── Column selection ── *}
             <div class="form-group">
-                <label>{l s='Columns to export' mod='drsoftfrorderexporter'} <span class="text-danger">*</span></label>
-                <p class="text-muted small">
-                    {l s='Check the fields to include. Drag to reorder. Optionally override the column name.' mod='drsoftfrorderexporter'}
+
+                {* Header: title + counter + global buttons *}
+                <div class="drsoft:flex drsoft:items-center drsoft:justify-between drsoft:flex-wrap drsoft:gap-2 drsoft:mb-3">
+                    <div class="drsoft:flex drsoft:items-center drsoft:gap-3">
+                        <label class="drsoft:mb-0 drsoft:font-semibold">
+                            {l s='Columns to export' mod='drsoftfrorderexporter'}
+                            <span class="text-danger">*</span>
+                        </label>
+                        <span class="drsoft:inline-flex drsoft:items-center drsoft:px-2 drsoft:py-0.5 drsoft:rounded-full drsoft:text-xs drsoft:font-bold drsoft:transition-colors"
+                              :class="form.columns.length === 0
+                                ? 'drsoft:bg-red-100 drsoft:text-red-700'
+                                : 'drsoft:bg-green-100 drsoft:text-green-800'"
+                              x-text="form.columns.length + ' / ' + availableFields.length + ' {l s='selected' mod='drsoftfrorderexporter'}'">
+                        </span>
+                    </div>
+                    <div class="drsoft:flex drsoft:gap-1">
+                        <button type="button" class="btn btn-xs btn-default" @click="selectAllColumns()">
+                            <i class="icon-check-square-o"></i>
+                            {l s='Select all' mod='drsoftfrorderexporter'}
+                        </button>
+                        <button type="button" class="btn btn-xs btn-default" @click="deselectAllColumns()">
+                            <i class="icon-square-o"></i>
+                            {l s='Deselect all' mod='drsoftfrorderexporter'}
+                        </button>
+                    </div>
+                </div>
+
+                <p class="text-muted small drsoft:mb-3">
+                    {l s='Check the fields to include. The order of selection defines the column order in the export. Optionally override the column header name.' mod='drsoftfrorderexporter'}
                 </p>
 
-                <div class="drsoft-fr-columns-selector">
+                {* Category groups *}
+                <div class="drsoft:flex drsoft:flex-col drsoft:gap-3">
 
-                    {* Group by category *}
                     <template x-for="(fields, category) in fieldsByCategory" :key="category">
-                        <div class="drsoft-fr-column-group mb-3">
-                            <div class="drsoft-fr-column-group-title text-uppercase text-muted small mb-1"
-                                 x-text="category">
+                        <div class="drsoft:border drsoft:border-gray-200 drsoft:rounded-lg drsoft:overflow-hidden">
+
+                            {* Category header *}
+                            <div class="drsoft:flex drsoft:items-center drsoft:gap-2 drsoft:px-3 drsoft:py-2 drsoft:bg-gray-50 drsoft:border-b drsoft:border-gray-200">
+                                <span class="drsoft:flex-1 drsoft:text-xs drsoft:font-bold drsoft:uppercase drsoft:tracking-wider drsoft:text-gray-500"
+                                      x-text="category">
+                                </span>
+                                <span class="drsoft:text-xs drsoft:text-gray-400 drsoft:tabular-nums"
+                                      x-text="countSelectedInCategory(fields) + ' / ' + fields.length">
+                                </span>
+                                <div class="drsoft:flex drsoft:gap-2 drsoft:border-l drsoft:border-gray-300 drsoft:pl-2">
+                                    <button type="button"
+                                            class="drsoft:text-xs drsoft:text-blue-600 drsoft:hover:underline drsoft:bg-transparent drsoft:border-0 drsoft:p-0 drsoft:cursor-pointer"
+                                            @click="selectCategory(fields)">
+                                        {l s='All' mod='drsoftfrorderexporter'}
+                                    </button>
+                                    <button type="button"
+                                            class="drsoft:text-xs drsoft:text-blue-600 drsoft:hover:underline drsoft:bg-transparent drsoft:border-0 drsoft:p-0 drsoft:cursor-pointer"
+                                            @click="deselectCategory(fields)">
+                                        {l s='None' mod='drsoftfrorderexporter'}
+                                    </button>
+                                </div>
                             </div>
 
-                            <template x-for="field in fields" :key="field.key">
-                                <div class="drsoft-fr-column-row"
-                                     :class="{ 'drsoft-fr-column-row--selected': isSelected(field.key) }">
+                            {* 2-col grid of field cards *}
+                            <div class="drsoft:grid drsoft:grid-cols-1 md:drsoft:grid-cols-2 drsoft:divide-y drsoft:divide-gray-100">
+                                <template x-for="field in fields" :key="field.key">
+                                    <div class="drsoft:p-3 drsoft:cursor-pointer drsoft:transition-colors drsoft:border-l-4"
+                                         :class="isSelected(field.key)
+                                             ? 'drsoft:bg-green-50 drsoft:border-l-green-500'
+                                             : 'drsoft:bg-white drsoft:border-l-transparent drsoft:hover:bg-slate-50'"
+                                         @click.self="toggleColumn(field.key)">
 
-                                    <div class="drsoft-fr-column-row-check">
-                                        <input type="checkbox"
-                                               :id="'col_' + field.key"
-                                               :checked="isSelected(field.key)"
-                                               @change="toggleColumn(field.key)">
+                                        {* Checkbox + label + order badge *}
+                                        <div class="drsoft:flex drsoft:items-start drsoft:gap-2">
+                                            <input type="checkbox"
+                                                   class="drsoft:mt-1 drsoft:shrink-0 drsoft:cursor-pointer"
+                                                   :id="'col_' + field.key"
+                                                   :checked="isSelected(field.key)"
+                                                   @change="toggleColumn(field.key)">
+
+                                            <label class="drsoft:flex-1 drsoft:cursor-pointer drsoft:mb-0 drsoft:flex drsoft:flex-col drsoft:gap-0.5"
+                                                   :for="'col_' + field.key">
+                                                <span class="drsoft:text-sm drsoft:font-medium drsoft:leading-tight"
+                                                      x-text="field.label">
+                                                </span>
+                                                <span class="drsoft:text-xs drsoft:font-mono drsoft:text-gray-400"
+                                                      x-text="field.key">
+                                                </span>
+                                            </label>
+
+                                            <span x-show="isSelected(field.key)"
+                                                  class="drsoft:shrink-0 drsoft:inline-flex drsoft:items-center drsoft:justify-center drsoft:w-5 drsoft:h-5 drsoft:rounded-full drsoft:bg-green-500 drsoft:text-white drsoft:text-xs drsoft:font-bold"
+                                                  x-text="form.columns.indexOf(field.key) + 1">
+                                            </span>
+                                        </div>
+
+                                        {* Custom header input — shown when selected *}
+                                        <div x-show="isSelected(field.key)"
+                                             class="drsoft:mt-2 drsoft:pl-6">
+                                            <input type="text"
+                                                   class="form-control input-sm"
+                                                   :placeholder="'{l s='Custom header (default: ' mod='drsoftfrorderexporter'}' + field.label + ')'"
+                                                   :value="getCustomLabel(field.key)"
+                                                   @input="setCustomLabel(field.key, $event.target.value)"
+                                                   @click.stop>
+                                        </div>
+
                                     </div>
+                                </template>
+                            </div>
 
-                                    <div class="drsoft-fr-column-row-label">
-                                        <label :for="'col_' + field.key" x-text="field.label"></label>
-                                        <small class="text-muted" x-text="field.key"></small>
-                                    </div>
-
-                                    <div class="drsoft-fr-column-row-custom" x-show="isSelected(field.key)">
-                                        <input type="text"
-                                               class="form-control input-sm"
-                                               :placeholder="field.label"
-                                               :value="getCustomLabel(field.key)"
-                                               @input="setCustomLabel(field.key, $event.target.value)"
-                                               :title="'{l s='Custom column name (leave blank to keep default)' mod='drsoftfrorderexporter'}'">
-                                    </div>
-
-                                </div>
-                            </template>
                         </div>
                     </template>
 
                 </div>
 
-                <div class="alert alert-warning mt-2" x-show="form.columns.length === 0">
+                <div class="alert alert-warning drsoft:mt-3" x-show="form.columns.length === 0">
+                    <i class="icon-warning-sign"></i>
                     {l s='Please select at least one column.' mod='drsoftfrorderexporter'}
                 </div>
             </div>

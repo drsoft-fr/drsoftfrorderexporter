@@ -125,9 +125,44 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
       this.form.columns.push(key);
     } else {
       this.form.columns.splice(idx, 1);
-      // Clean up any custom label for removed column
       delete this.form.customLabels[key];
     }
+  },
+
+  // Count how many fields in a category are currently selected
+  countSelectedInCategory(fields) {
+    return fields.filter((f) => this.form.columns.includes(f.key)).length;
+  },
+
+  // Select all fields in a category
+  selectCategory(fields) {
+    fields.forEach((f) => {
+      if (!this.form.columns.includes(f.key)) {
+        this.form.columns.push(f.key);
+      }
+    });
+  },
+
+  // Deselect all fields in a category
+  deselectCategory(fields) {
+    fields.forEach((f) => {
+      const idx = this.form.columns.indexOf(f.key);
+      if (idx !== -1) {
+        this.form.columns.splice(idx, 1);
+        delete this.form.customLabels[f.key];
+      }
+    });
+  },
+
+  // Select every available field
+  selectAllColumns() {
+    this.form.columns = this.availableFields.map((f) => f.key);
+  },
+
+  // Deselect everything
+  deselectAllColumns() {
+    this.form.columns = [];
+    this.form.customLabels = {};
   },
 
   getCustomLabel(key) {
