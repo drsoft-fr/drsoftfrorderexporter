@@ -52,14 +52,15 @@ class DrSoftFrOrderExport
             'orders_count' => 0,
         ];
 
+        $logsEnabled = (bool)Configuration::get('DRSOFT_FR_ENABLE_LOGS');
+
         try {
             // Validate orders
             if (empty($orderIds)) {
                 throw new Exception('No orders to export.');
             }
 
-            // Log: Export start
-            if (Configuration::get('DRSOFT_FR_ENABLE_LOGS')) {
+            if ($logsEnabled) {
                 PrestaShopLogger::addLog(
                     sprintf('drSoft.fr Order Export: Starting export of %d order(s) - IDs: %s', count($orderIds), implode(',', $orderIds)),
                     1
@@ -73,8 +74,7 @@ class DrSoftFrOrderExport
                 throw new Exception('No order data found.');
             }
 
-            // Log: Data retrieved
-            if (Configuration::get('DRSOFT_FR_ENABLE_LOGS')) {
+            if ($logsEnabled) {
                 PrestaShopLogger::addLog(
                     sprintf('drSoft.fr Order Export: %d order(s) loaded, Format: %s', count($ordersData), $formatEnum->value),
                     1
@@ -90,8 +90,7 @@ class DrSoftFrOrderExport
                 throw new Exception('Error generating export file.');
             }
 
-            // Log: File generated
-            if (Configuration::get('DRSOFT_FR_ENABLE_LOGS')) {
+            if ($logsEnabled) {
                 PrestaShopLogger::addLog(
                     sprintf('drSoft.fr Order Export: File generated: %s', basename($filePath)),
                     1
@@ -129,8 +128,7 @@ class DrSoftFrOrderExport
             $result['success'] = false;
             $result['message'] = $e->getMessage();
 
-            // Log error
-            if (Configuration::get('DRSOFT_FR_ENABLE_LOGS')) {
+            if ($logsEnabled) {
                 PrestaShopLogger::addLog(
                     'drSoft.fr Order Export Error: ' . $e->getMessage(),
                     3,
