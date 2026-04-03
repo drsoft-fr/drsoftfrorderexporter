@@ -345,16 +345,19 @@ enum ExportFieldEnum: string
      */
     public static function toArray(bool $includeMetadata = false): array
     {
-        $result = [];
-        foreach (self::cases() as $field) {
-            // Skip metadata unless requested
-            if (!$includeMetadata && $field->isMetadata()) {
-                continue;
+        static $cache = [];
+        $key = $includeMetadata ? 'with_meta' : 'no_meta';
+        if (!isset($cache[$key])) {
+            $result = [];
+            foreach (self::cases() as $field) {
+                if (!$includeMetadata && $field->isMetadata()) {
+                    continue;
+                }
+                $result[$field->value] = $field->label();
             }
-            $result[$field->value] = $field->label();
+            $cache[$key] = $result;
         }
-
-        return $result;
+        return $cache[$key];
     }
 
     /**
@@ -366,16 +369,7 @@ enum ExportFieldEnum: string
      */
     public static function keys(bool $includeMetadata = false): array
     {
-        $keys = [];
-        foreach (self::cases() as $field) {
-            // Skip metadata unless requested
-            if (!$includeMetadata && $field->isMetadata()) {
-                continue;
-            }
-            $keys[] = $field->value;
-        }
-
-        return $keys;
+        return array_keys(self::toArray($includeMetadata));
     }
 
     /**
@@ -387,16 +381,7 @@ enum ExportFieldEnum: string
      */
     public static function labels(bool $includeMetadata = false): array
     {
-        $labels = [];
-        foreach (self::cases() as $field) {
-            // Skip metadata unless requested
-            if (!$includeMetadata && $field->isMetadata()) {
-                continue;
-            }
-            $labels[] = $field->label();
-        }
-
-        return $labels;
+        return array_values(self::toArray($includeMetadata));
     }
 
     /**
