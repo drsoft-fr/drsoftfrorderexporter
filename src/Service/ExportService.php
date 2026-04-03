@@ -15,6 +15,7 @@ namespace DrSoftFr\Module\OrderExporter\Service;
 
 use Configuration;
 use DrSoftFr\Module\OrderExporter\Enum\ExportFormat;
+use DrSoftFr\Module\OrderExporter\Enum\MimeTypeEnum;
 use DrSoftFrOrderExport;
 use Exception;
 use PrestaShopLogger;
@@ -132,21 +133,12 @@ final class ExportService
         $count = 0;
         $expiryTime = time() - ($days * 24 * 60 * 60);
 
-        if ($handle = opendir($this->exportDir)) {
-            while (false !== ($file = readdir($handle))) {
-                if ($file === '.' || $file === '..' || $file === '.htaccess') {
-                    continue;
-                }
-
-                $filepath = $this->exportDir . $file;
-
-                if (\is_file($filepath) && filemtime($filepath) < $expiryTime) {
-                    if (\unlink($filepath)) {
-                        $count++;
-                    }
+        foreach (glob($this->exportDir . 'drsoft_fr_export_*') ?: [] as $filepath) {
+            if (is_file($filepath) && filemtime($filepath) < $expiryTime) {
+                if (unlink($filepath)) {
+                    $count++;
                 }
             }
-            closedir($handle);
         }
 
         return $count;
@@ -165,16 +157,7 @@ final class ExportService
         }
 
         $filename = basename($filepath);
-        $extension = pathinfo($filepath, PATHINFO_EXTENSION);
-
-        // Try to get MIME type from extension using ExportFormat enum
-        $mimeType = 'application/octet-stream'; // Default
-        foreach (ExportFormat::cases() as $format) {
-            if ($format->extension() === $extension) {
-                $mimeType = $format->mimeType();
-                break;
-            }
-        }
+        $mimeType = MimeTypeEnum::fromFilepath($filepath);
 
         header('Content-Type: ' . $mimeType);
         header('Content-Disposition: attachment; filename="' . $filename . '"');
