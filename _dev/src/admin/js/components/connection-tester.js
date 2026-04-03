@@ -36,11 +36,11 @@ Alpine.data('connectionTester', () => ({
 
   testFtp() {
     this.testConnection('ftp', {
-      host: document.getElementById('DRSOFT_FR_FTP_HOST')?.value || '',
-      port: document.getElementById('DRSOFT_FR_FTP_PORT')?.value || '',
-      user: document.getElementById('DRSOFT_FR_FTP_USER')?.value || '',
-      pass: document.getElementById('DRSOFT_FR_FTP_PASS')?.value || '',
-      ssl: document.getElementById('DRSOFT_FR_FTP_SSL_on')?.checked ? '1' : '0',
+      ftp_host: document.getElementById('DRSOFT_FR_FTP_HOST')?.value || '',
+      ftp_port: document.getElementById('DRSOFT_FR_FTP_PORT')?.value || '21',
+      ftp_user: document.getElementById('DRSOFT_FR_FTP_USER')?.value || '',
+      ftp_pass: document.getElementById('DRSOFT_FR_FTP_PASS')?.value || '',
+      ftp_ssl: document.getElementById('DRSOFT_FR_FTP_SSL_on')?.checked ? '1' : '0',
     });
   },
 
@@ -53,11 +53,11 @@ Alpine.data('connectionTester', () => ({
 
   testWebhook() {
     this.testConnection('webhook', {
-      url: document.getElementById('DRSOFT_FR_WEBHOOK_URL')?.value || '',
-      method: document.getElementById('DRSOFT_FR_WEBHOOK_METHOD')?.value || '',
-      auth_type:
+      webhook_url: document.getElementById('DRSOFT_FR_WEBHOOK_URL')?.value || '',
+      webhook_method: document.getElementById('DRSOFT_FR_WEBHOOK_METHOD')?.value || 'POST',
+      webhook_auth_type:
         document.getElementById('DRSOFT_FR_WEBHOOK_AUTH_TYPE')?.value || '',
-      auth_value:
+      webhook_auth_value:
         document.getElementById('DRSOFT_FR_WEBHOOK_AUTH_VALUE')?.value || '',
     });
   },

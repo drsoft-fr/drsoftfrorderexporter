@@ -278,7 +278,8 @@ class AdminDrSoftFrExportController extends ModuleAdminController
                         'host' => Tools::getValue('ftp_host'),
                         'port' => Tools::getValue('ftp_port'),
                         'user' => Tools::getValue('ftp_user'),
-                        'pass' => Tools::getValue('ftp_pass'),
+                        // Password field is never pre-filled by the browser — fall back to stored value
+                        'pass' => Tools::getValue('ftp_pass') ?: Configuration::get('DRSOFT_FR_FTP_PASS'),
                         'ssl' => (bool)Tools::getValue('ftp_ssl'),
                     ];
                     $result = $transmitter->testConnection($config);
