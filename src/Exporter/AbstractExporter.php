@@ -57,7 +57,7 @@ abstract class AbstractExporter
     protected function getColumnValue(
         ExportFieldEnum|string $column,
         array                  $orderData,
-        array                  $product
+        array                  $product = []
     ): string|int|float
     {
         if (is_string($column)) {
