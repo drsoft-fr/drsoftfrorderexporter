@@ -309,22 +309,13 @@ class DrSoftFrExportHistory extends ObjectModel
      */
     public static function getStatistics(?string $period = null): array
     {
-        $dateCondition = '';
-
-        switch ($period) {
-            case 'today':
-                $dateCondition = 'AND DATE(date_add) = CURDATE()';
-                break;
-            case 'week':
-                $dateCondition = 'AND date_add >= DATE_SUB(NOW(), INTERVAL 7 DAY)';
-                break;
-            case 'month':
-                $dateCondition = 'AND date_add >= DATE_SUB(NOW(), INTERVAL 1 MONTH)';
-                break;
-            case 'year':
-                $dateCondition = 'AND date_add >= DATE_SUB(NOW(), INTERVAL 1 YEAR)';
-                break;
-        }
+        $dateCondition = match ($period) {
+            'today' => 'AND DATE(date_add) = CURDATE()',
+            'week' => 'AND date_add >= DATE_SUB(NOW(), INTERVAL 7 DAY)',
+            'month' => 'AND date_add >= DATE_SUB(NOW(), INTERVAL 1 MONTH)',
+            'year' => 'AND date_add >= DATE_SUB(NOW(), INTERVAL 1 YEAR)',
+            default => '',
+        };
 
         $sql = 'SELECT
                     COUNT(*) as total_exports,
