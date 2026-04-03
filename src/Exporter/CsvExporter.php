@@ -104,22 +104,22 @@ final class CsvExporter
             ExportFieldEnum::PRODUCT_SUPPLIER_REFERENCE => $product['supplier_reference'],
             ExportFieldEnum::PRODUCT_NAME => $product['name'],
             ExportFieldEnum::PRODUCT_QUANTITY => $product['quantity'],
-            ExportFieldEnum::PRODUCT_PRICE_TAX_EXCL => number_format((int)$product['price_tax_excl'], 2, '.', ''),
-            ExportFieldEnum::PRODUCT_PRICE_TAX_INCL => number_format((int)$product['price_tax_incl'], 2, '.', ''),
-            ExportFieldEnum::PRODUCT_TOTAL_TAX_EXCL => number_format((int)$product['total_price_tax_excl'], 2, '.', ''),
-            ExportFieldEnum::PRODUCT_TOTAL_TAX_INCL => number_format((int)$product['total_price_tax_incl'], 2, '.', ''),
-            ExportFieldEnum::PRODUCT_TAX_RATE => number_format((int)$product['tax_rate'], 2, '.', ''),
+            ExportFieldEnum::PRODUCT_PRICE_TAX_EXCL => number_format((float)$product['price_tax_excl'], 2, '.', ''),
+            ExportFieldEnum::PRODUCT_PRICE_TAX_INCL => number_format((float)$product['price_tax_incl'], 2, '.', ''),
+            ExportFieldEnum::PRODUCT_TOTAL_TAX_EXCL => number_format((float)$product['total_price_tax_excl'], 2, '.', ''),
+            ExportFieldEnum::PRODUCT_TOTAL_TAX_INCL => number_format((float)$product['total_price_tax_incl'], 2, '.', ''),
+            ExportFieldEnum::PRODUCT_TAX_RATE => number_format((float)$product['tax_rate'], 2, '.', ''),
 
             // Carrier and payment
             ExportFieldEnum::CARRIER_NAME => $orderData['carrier']['name'],
             ExportFieldEnum::PAYMENT_METHOD => $orderData['order']['payment'],
 
             // Totals
-            ExportFieldEnum::TOTAL_PAID_TAX_EXCL => number_format((int)$orderData['order']['total_paid_tax_excl'], 2, '.', ''),
-            ExportFieldEnum::TOTAL_PAID_TAX_INCL => number_format((int)$orderData['order']['total_paid_tax_incl'], 2, '.', ''),
-            ExportFieldEnum::TOTAL_SHIPPING_TAX_EXCL => number_format((int)$orderData['order']['total_shipping_tax_excl'], 2, '.', ''),
-            ExportFieldEnum::TOTAL_SHIPPING_TAX_INCL => number_format((int)$orderData['order']['total_shipping_tax_incl'], 2, '.', ''),
-            ExportFieldEnum::TOTAL_DISCOUNTS => number_format((int)$orderData['order']['total_discounts'], 2, '.', ''),
+            ExportFieldEnum::TOTAL_PAID_TAX_EXCL => number_format((float)$orderData['order']['total_paid_tax_excl'], 2, '.', ''),
+            ExportFieldEnum::TOTAL_PAID_TAX_INCL => number_format((float)$orderData['order']['total_paid_tax_incl'], 2, '.', ''),
+            ExportFieldEnum::TOTAL_SHIPPING_TAX_EXCL => number_format((float)$orderData['order']['total_shipping_tax_excl'], 2, '.', ''),
+            ExportFieldEnum::TOTAL_SHIPPING_TAX_INCL => number_format((float)$orderData['order']['total_shipping_tax_incl'], 2, '.', ''),
+            ExportFieldEnum::TOTAL_DISCOUNTS => number_format((float)$orderData['order']['total_discounts'], 2, '.', ''),
 
             // Metadata fields (not used in CSV but included for completeness)
             default => '',
