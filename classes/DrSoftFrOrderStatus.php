@@ -69,31 +69,27 @@ class DrSoftFrOrderStatus extends ObjectModel
     ): bool
     {
         $statusValue = $status instanceof ExportStatusEnum ? $status->value : $status;
-        $existingStatus = self::getOrderExportStatus($idOrder);
+        $errorSql = $error ? '"' . pSQL($error) . '"' : 'NULL';
 
-        if ($existingStatus) {
-            // Update
-            $sql = 'UPDATE `' . _DB_PREFIX_ . 'drsoft_fr_order_exporter_order_export`
-                    SET `export_status` = "' . pSQL($statusValue) . '",
-                        `last_export_date` = NOW(),
-                        `export_count` = `export_count` + 1,
-                        `last_error` = ' . ($error ? '"' . pSQL($error) . '"' : 'NULL') . ',
-                        `date_upd` = NOW()
-                    WHERE `id_order` = ' . (int)$idOrder;
-        } else {
-            // Insert
-            $sql = 'INSERT INTO `' . _DB_PREFIX_ . 'drsoft_fr_order_exporter_order_export`
-                    (`id_order`, `export_status`, `last_export_date`, `export_count`, `last_error`, `date_add`, `date_upd`)
-                    VALUES (
-                        ' . (int)$idOrder . ',
-                        "' . pSQL($statusValue) . '",
-                        NOW(),
-                        1,
-                        ' . ($error ? '"' . pSQL($error) . '"' : 'NULL') . ',
-                        NOW(),
-                        NOW()
-                    )';
-        }
+        // Single atomic query: insert on first export, update on subsequent ones.
+        // Works because id_order has a UNIQUE KEY in the table definition.
+        $sql = 'INSERT INTO `' . _DB_PREFIX_ . 'drsoft_fr_order_exporter_order_export`
+                (`id_order`, `export_status`, `last_export_date`, `export_count`, `last_error`, `date_add`, `date_upd`)
+                VALUES (
+                    ' . (int)$idOrder . ',
+                    "' . pSQL($statusValue) . '",
+                    NOW(),
+                    1,
+                    ' . $errorSql . ',
+                    NOW(),
+                    NOW()
+                )
+                ON DUPLICATE KEY UPDATE
+                    `export_status`    = VALUES(`export_status`),
+                    `last_export_date` = NOW(),
+                    `export_count`     = `export_count` + 1,
+                    `last_error`       = ' . $errorSql . ',
+                    `date_upd`         = NOW()';
 
         return Db::getInstance()->execute($sql);
     }
