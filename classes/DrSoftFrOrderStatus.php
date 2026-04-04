@@ -48,6 +48,34 @@ class DrSoftFrOrderStatus extends ObjectModel
     ];
 
     /**
+     * Get export statuses for multiple orders in a single query.
+     * Returns a map of [id_order => row] for O(1) lookup.
+     *
+     * @param int[] $orderIds
+     * @return array<int, array>
+     * @throws PrestaShopDatabaseException
+     */
+    public static function getOrdersExportStatus(array $orderIds): array
+    {
+        if (empty($orderIds)) {
+            return [];
+        }
+
+        $ids = implode(',', array_map('intval', $orderIds));
+        $rows = Db::getInstance()->executeS(
+            'SELECT * FROM `' . _DB_PREFIX_ . 'drsoft_fr_order_exporter_order_export`
+             WHERE `id_order` IN (' . $ids . ')'
+        ) ?: [];
+
+        $result = [];
+        foreach ($rows as $row) {
+            $result[(int)$row['id_order']] = $row;
+        }
+
+        return $result;
+    }
+
+    /**
      * Get export status of an order
      */
     public static function getOrderExportStatus(int $idOrder): array|false

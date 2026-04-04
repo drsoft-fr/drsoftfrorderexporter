@@ -150,18 +150,17 @@ class AdminDrSoftFrExportController extends ModuleAdminController
             }
             $orderIds = array_map('intval', $orderIds);
 
-            // Filter already-exported orders if needed
+            // Filter already-exported orders if needed — single batch query
             if (Configuration::get('DRSOFT_FR_PREVENT_DUPLICATE_EXPORT')) {
-                $alreadyExported = [];
+                $exportStatuses = DrSoftFrOrderStatus::getOrdersExportStatus($orderIds);
                 foreach ($orderIds as $key => $orderId) {
-                    $status = DrSoftFrOrderStatus::getOrderExportStatus($orderId);
+                    $status = $exportStatuses[$orderId] ?? null;
                     if ($status && $status['export_status'] === ExportStatusEnum::SENT->value) {
-                        $alreadyExported[] = $orderId;
                         unset($orderIds[$key]);
                     }
                 }
 
-                if (!empty($alreadyExported) && empty($orderIds)) {
+                if (empty($orderIds)) {
                     throw new Exception($this->module->trans('All selected orders have already been exported.'));
                 }
             }
