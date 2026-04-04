@@ -147,24 +147,18 @@ final class WebhookTransmitter
 
         // Add authentication
         if (!empty($authType) && !empty($authValue)) {
-            switch ($authType) {
-                case 'bearer':
-                    $headers['Authorization'] = 'Bearer ' . $authValue;
-                    break;
-                case 'basic':
-                    $headers['Authorization'] = 'Basic ' . base64_encode($authValue);
-                    break;
-                case 'api_key':
-                    $headers['X-API-Key'] = $authValue;
-                    break;
-                case 'custom':
-                    // The custom header must be in the format "Header-Name: value."
+            match ($authType) {
+                'bearer' => $headers['Authorization'] = 'Bearer ' . $authValue,
+                'basic' => $headers['Authorization'] = 'Basic ' . base64_encode($authValue),
+                'api_key' => $headers['X-API-Key'] = $authValue,
+                'custom' => (static function () use (&$headers, $authValue) {
                     $parts = explode(':', $authValue, 2);
                     if (count($parts) === 2) {
                         $headers[trim($parts[0])] = trim($parts[1]);
                     }
-                    break;
-            }
+                })(),
+                default => null,
+            };
         }
 
         return $headers;
@@ -177,36 +171,19 @@ final class WebhookTransmitter
     {
         $fileContent = file_get_contents($filepath);
 
-        switch ($sendAs) {
-            case 'raw':
-                // Send the raw content of the file
-                return $fileContent;
-
-            case 'json':
-                // Send data in a JSON wrapper
-                return json_encode([
-                    'filename' => basename($filepath),
-                    'content' => base64_encode($fileContent),
-                    'mimetype' => MimeTypeEnum::fromFilepath($filepath),
-                    'size' => filesize($filepath),
-                    'timestamp' => time(),
-                ]);
-
-            case 'base64':
-                // Send only content encoded in base64
-                return base64_encode($fileContent);
-
-            case 'multipart':
-                // Prepare for multipart/form-data
-                return [
-                    'file' => new \CURLFile($filepath, MimeTypeEnum::fromFilepath($filepath), basename($filepath))
-                ];
-
-            case 'file':
-            default:
-                // Send the file as is
-                return $fileContent;
-        }
+        return match ($sendAs) {
+            'raw' => $fileContent,
+            'json' => json_encode([
+                'filename' => basename($filepath),
+                'content' => base64_encode($fileContent),
+                'mimetype' => MimeTypeEnum::fromFilepath($filepath),
+                'size' => filesize($filepath),
+                'timestamp' => time(),
+            ]),
+            'base64' => base64_encode($fileContent),
+            'multipart' => ['file' => new \CURLFile($filepath, MimeTypeEnum::fromFilepath($filepath), basename($filepath))],
+            default => $fileContent, // 'file' and fallback: raw content
+        };
     }
 
     protected function sendRequest(
