@@ -153,128 +153,213 @@ class DrSoftFrOrderExport
      */
     public static function getOrdersData(array $orderIds): array
     {
-        $ordersData = [];
+        if (empty($orderIds)) {
+            return [];
+        }
+
         $langId = (int)Configuration::get('PS_LANG_DEFAULT');
+        $db = Db::getInstance();
+        $ids = implode(',', array_map('intval', $orderIds));
 
-        foreach ($orderIds as $orderId) {
-            $order = new Order((int)$orderId);
+        // Single query: orders + customer + addresses + countries + states + carrier + order state + tracking.
+        // Replaces ~10 ObjectModel instantiations (and their individual queries) per order.
+        $rows = $db->executeS('
+            SELECT
+                o.id_order, o.reference, o.date_add, o.date_upd,
+                o.total_paid_tax_excl, o.total_paid_tax_incl,
+                o.total_products, o.total_products_wt,
+                o.total_shipping, o.total_shipping_tax_excl, o.total_shipping_tax_incl,
+                o.total_discounts, o.total_discounts_tax_excl, o.total_discounts_tax_incl,
+                o.payment, o.module, o.invoice_number, o.delivery_number,
+                o.gift, o.gift_message, o.recyclable, o.note,
+                o.current_state,
+                c.id_customer, c.email,
+                c.firstname  AS c_firstname,  c.lastname  AS c_lastname,
+                c.siret, c.ape,
+                ad.alias     AS ad_alias,     ad.company  AS ad_company,
+                ad.lastname  AS ad_lastname,  ad.firstname AS ad_firstname,
+                ad.address1  AS ad_address1,  ad.address2  AS ad_address2,
+                ad.postcode  AS ad_postcode,  ad.city      AS ad_city,
+                ad.phone     AS ad_phone,     ad.phone_mobile AS ad_phone_mobile,
+                ad.vat_number AS ad_vat_number, ad.dni     AS ad_dni,
+                cdl.name     AS cd_name,      cd.iso_code  AS cd_iso_code,
+                sd.name      AS sd_name,
+                ai.alias     AS ai_alias,     ai.company  AS ai_company,
+                ai.lastname  AS ai_lastname,  ai.firstname AS ai_firstname,
+                ai.address1  AS ai_address1,  ai.address2  AS ai_address2,
+                ai.postcode  AS ai_postcode,  ai.city      AS ai_city,
+                ai.phone     AS ai_phone,     ai.phone_mobile AS ai_phone_mobile,
+                ai.vat_number AS ai_vat_number, ai.dni     AS ai_dni,
+                cil.name     AS ci_name,      ci.iso_code  AS ci_iso_code,
+                si.name      AS si_name,
+                car.name     AS car_name,
+                carl.delay   AS car_delay,
+                osl.name     AS os_name,
+                (SELECT tracking_number
+                 FROM `' . _DB_PREFIX_ . 'order_carrier`
+                 WHERE id_order = o.id_order
+                 ORDER BY id_order_carrier DESC LIMIT 1) AS tracking_number
+            FROM `' . _DB_PREFIX_ . 'orders` o
+            LEFT JOIN `' . _DB_PREFIX_ . 'customer` c
+                ON c.id_customer = o.id_customer
+            LEFT JOIN `' . _DB_PREFIX_ . 'address` ad
+                ON ad.id_address = o.id_address_delivery
+            LEFT JOIN `' . _DB_PREFIX_ . 'country` cd
+                ON cd.id_country = ad.id_country
+            LEFT JOIN `' . _DB_PREFIX_ . 'country_lang` cdl
+                ON cdl.id_country = cd.id_country AND cdl.id_lang = ' . $langId . '
+            LEFT JOIN `' . _DB_PREFIX_ . 'state` sd
+                ON sd.id_state = ad.id_state
+            LEFT JOIN `' . _DB_PREFIX_ . 'address` ai
+                ON ai.id_address = o.id_address_invoice
+            LEFT JOIN `' . _DB_PREFIX_ . 'country` ci
+                ON ci.id_country = ai.id_country
+            LEFT JOIN `' . _DB_PREFIX_ . 'country_lang` cil
+                ON cil.id_country = ci.id_country AND cil.id_lang = ' . $langId . '
+            LEFT JOIN `' . _DB_PREFIX_ . 'state` si
+                ON si.id_state = ai.id_state
+            LEFT JOIN `' . _DB_PREFIX_ . 'carrier` car
+                ON car.id_carrier = o.id_carrier
+            LEFT JOIN `' . _DB_PREFIX_ . 'carrier_lang` carl
+                ON carl.id_carrier = car.id_carrier AND carl.id_lang = ' . $langId . '
+            LEFT JOIN `' . _DB_PREFIX_ . 'order_state_lang` osl
+                ON osl.id_order_state = o.current_state AND osl.id_lang = ' . $langId . '
+            WHERE o.id_order IN (' . $ids . ')'
+        ) ?: [];
 
-            if (!Validate::isLoadedObject($order)) {
-                continue;
-            }
+        if (empty($rows)) {
+            return [];
+        }
 
-            // Customer information
-            $customer = new Customer((int)$order->id_customer);
-            $addressDelivery = new Address((int)$order->id_address_delivery);
-            $addressInvoice = new Address((int)$order->id_address_invoice);
-            $countryDelivery = new Country((int)$addressDelivery->id_country);
-            $countryInvoice = new Country((int)$addressInvoice->id_country);
-            $stateDelivery = $addressDelivery->id_state ? new State((int)$addressDelivery->id_state) : null;
-            $stateInvoice = $addressInvoice->id_state ? new State((int)$addressInvoice->id_state) : null;
+        // Products — one batch query for all orders.
+        // All needed fields are stored directly on order_detail (snapshot at order time).
+        $allProducts = $db->executeS('
+            SELECT
+                od.id_order,
+                od.product_reference,
+                od.product_ean13,
+                od.product_upc,
+                od.product_supplier_reference AS supplier_reference,
+                od.product_name,
+                od.product_quantity,
+                od.unit_price_tax_excl,
+                od.unit_price_tax_incl,
+                od.total_price_tax_excl,
+                od.total_price_tax_incl,
+                od.reduction_percent,
+                od.reduction_amount,
+                od.tax_rate
+            FROM `' . _DB_PREFIX_ . 'order_detail` od
+            WHERE od.id_order IN (' . $ids . ')
+            ORDER BY od.id_order, od.id_order_detail'
+        ) ?: [];
 
-            // Payment and delivery information
-            $carrier = new Carrier((int)$order->id_carrier);
-            $orderState = new OrderState((int)$order->getCurrentState(), $langId);
+        // Index products by order ID for O(1) lookup
+        $productsByOrder = [];
+        foreach ($allProducts as $product) {
+            $productsByOrder[(int)$product['id_order']][] = $product;
+        }
 
-            // Order products
-            $products = $order->getProducts();
+        // Build output structure
+        $ordersData = [];
+        foreach ($rows as $row) {
+            $orderId = (int)$row['id_order'];
             $productsData = [];
 
-            foreach ($products as $product) {
+            foreach ($productsByOrder[$orderId] ?? [] as $product) {
                 $productsData[] = [
-                    'reference' => $product['product_reference'],
-                    'ean13' => $product['product_ean13'],
-                    'upc' => $product['product_upc'],
+                    'reference'          => $product['product_reference'],
+                    'ean13'              => $product['product_ean13'],
+                    'upc'                => $product['product_upc'],
                     'supplier_reference' => $product['supplier_reference'] ?? '',
-                    'name' => $product['product_name'],
-                    'quantity' => $product['product_quantity'],
-                    'price_tax_excl' => $product['unit_price_tax_excl'],
-                    'price_tax_incl' => $product['unit_price_tax_incl'],
+                    'name'               => $product['product_name'],
+                    'quantity'           => $product['product_quantity'],
+                    'price_tax_excl'     => $product['unit_price_tax_excl'],
+                    'price_tax_incl'     => $product['unit_price_tax_incl'],
                     'total_price_tax_excl' => $product['total_price_tax_excl'],
                     'total_price_tax_incl' => $product['total_price_tax_incl'],
-                    'reduction_percent' => $product['reduction_percent'],
-                    'reduction_amount' => $product['reduction_amount'],
-                    'tax_rate' => $product['tax_rate'],
+                    'reduction_percent'  => $product['reduction_percent'],
+                    'reduction_amount'   => $product['reduction_amount'],
+                    'tax_rate'           => $product['tax_rate'],
                 ];
             }
 
-            // Complete order data
             $ordersData[] = [
                 'order' => [
-                    'id' => $order->id,
-                    'reference' => $order->reference,
-                    'date_add' => $order->date_add,
-                    'date_upd' => $order->date_upd,
-                    'total_paid_tax_excl' => $order->total_paid_tax_excl,
-                    'total_paid_tax_incl' => $order->total_paid_tax_incl,
-                    'total_products' => $order->total_products,
-                    'total_products_wt' => $order->total_products_wt,
-                    'total_shipping' => $order->total_shipping,
-                    'total_shipping_tax_excl' => $order->total_shipping_tax_excl,
-                    'total_shipping_tax_incl' => $order->total_shipping_tax_incl,
-                    'total_discounts' => $order->total_discounts,
-                    'total_discounts_tax_excl' => $order->total_discounts_tax_excl,
-                    'total_discounts_tax_incl' => $order->total_discounts_tax_incl,
-                    'payment' => $order->payment,
-                    'module' => $order->module,
-                    'invoice_number' => $order->invoice_number,
-                    'delivery_number' => $order->delivery_number,
-                    'gift' => $order->gift,
-                    'gift_message' => $order->gift_message,
-                    'recyclable' => $order->recyclable,
-                    'note' => $order->note,
+                    'id'                       => $row['id_order'],
+                    'reference'                => $row['reference'],
+                    'date_add'                 => $row['date_add'],
+                    'date_upd'                 => $row['date_upd'],
+                    'total_paid_tax_excl'      => $row['total_paid_tax_excl'],
+                    'total_paid_tax_incl'      => $row['total_paid_tax_incl'],
+                    'total_products'           => $row['total_products'],
+                    'total_products_wt'        => $row['total_products_wt'],
+                    'total_shipping'           => $row['total_shipping'],
+                    'total_shipping_tax_excl'  => $row['total_shipping_tax_excl'],
+                    'total_shipping_tax_incl'  => $row['total_shipping_tax_incl'],
+                    'total_discounts'          => $row['total_discounts'],
+                    'total_discounts_tax_excl' => $row['total_discounts_tax_excl'],
+                    'total_discounts_tax_incl' => $row['total_discounts_tax_incl'],
+                    'payment'                  => $row['payment'],
+                    'module'                   => $row['module'],
+                    'invoice_number'           => $row['invoice_number'],
+                    'delivery_number'          => $row['delivery_number'],
+                    'gift'                     => $row['gift'],
+                    'gift_message'             => $row['gift_message'],
+                    'recyclable'               => $row['recyclable'],
+                    'note'                     => $row['note'],
                 ],
                 'customer' => [
-                    'id' => $customer->id,
-                    'email' => $customer->email,
-                    'firstname' => $customer->firstname,
-                    'lastname' => $customer->lastname,
-                    'company' => $addressDelivery->company ?: $addressInvoice->company,
-                    'siret' => $customer->siret ?? '',
-                    'ape' => $customer->ape ?? '',
+                    'id'        => $row['id_customer'],
+                    'email'     => $row['email'],
+                    'firstname' => $row['c_firstname'],
+                    'lastname'  => $row['c_lastname'],
+                    'company'   => $row['ad_company'] ?: $row['ai_company'],
+                    'siret'     => $row['siret'] ?? '',
+                    'ape'       => $row['ape'] ?? '',
                 ],
                 'address_delivery' => [
-                    'alias' => $addressDelivery->alias,
-                    'company' => $addressDelivery->company,
-                    'lastname' => $addressDelivery->lastname,
-                    'firstname' => $addressDelivery->firstname,
-                    'address1' => $addressDelivery->address1,
-                    'address2' => $addressDelivery->address2,
-                    'postcode' => $addressDelivery->postcode,
-                    'city' => $addressDelivery->city,
-                    'country' => is_array($countryDelivery->name) ? ($countryDelivery->name[$langId] ?? '') : $countryDelivery->name,
-                    'country_iso' => $countryDelivery->iso_code,
-                    'state' => $stateDelivery ? (is_array($stateDelivery->name) ? ($stateDelivery->name[$langId] ?? '') : $stateDelivery->name) : '',
-                    'phone' => $addressDelivery->phone,
-                    'phone_mobile' => $addressDelivery->phone_mobile,
-                    'vat_number' => $addressDelivery->vat_number,
-                    'dni' => $addressDelivery->dni,
+                    'alias'        => $row['ad_alias'],
+                    'company'      => $row['ad_company'],
+                    'lastname'     => $row['ad_lastname'],
+                    'firstname'    => $row['ad_firstname'],
+                    'address1'     => $row['ad_address1'],
+                    'address2'     => $row['ad_address2'],
+                    'postcode'     => $row['ad_postcode'],
+                    'city'         => $row['ad_city'],
+                    'country'      => $row['cd_name'] ?? '',
+                    'country_iso'  => $row['cd_iso_code'] ?? '',
+                    'state'        => $row['sd_name'] ?? '',
+                    'phone'        => $row['ad_phone'],
+                    'phone_mobile' => $row['ad_phone_mobile'],
+                    'vat_number'   => $row['ad_vat_number'],
+                    'dni'          => $row['ad_dni'],
                 ],
                 'address_invoice' => [
-                    'alias' => $addressInvoice->alias,
-                    'company' => $addressInvoice->company,
-                    'lastname' => $addressInvoice->lastname,
-                    'firstname' => $addressInvoice->firstname,
-                    'address1' => $addressInvoice->address1,
-                    'address2' => $addressInvoice->address2,
-                    'postcode' => $addressInvoice->postcode,
-                    'city' => $addressInvoice->city,
-                    'country' => is_array($countryInvoice->name) ? ($countryInvoice->name[$langId] ?? '') : $countryInvoice->name,
-                    'country_iso' => $countryInvoice->iso_code,
-                    'state' => $stateInvoice ? (is_array($stateInvoice->name) ? ($stateInvoice->name[$langId] ?? '') : $stateInvoice->name) : '',
-                    'phone' => $addressInvoice->phone,
-                    'phone_mobile' => $addressInvoice->phone_mobile,
-                    'vat_number' => $addressInvoice->vat_number,
-                    'dni' => $addressInvoice->dni,
+                    'alias'        => $row['ai_alias'],
+                    'company'      => $row['ai_company'],
+                    'lastname'     => $row['ai_lastname'],
+                    'firstname'    => $row['ai_firstname'],
+                    'address1'     => $row['ai_address1'],
+                    'address2'     => $row['ai_address2'],
+                    'postcode'     => $row['ai_postcode'],
+                    'city'         => $row['ai_city'],
+                    'country'      => $row['ci_name'] ?? '',
+                    'country_iso'  => $row['ci_iso_code'] ?? '',
+                    'state'        => $row['si_name'] ?? '',
+                    'phone'        => $row['ai_phone'],
+                    'phone_mobile' => $row['ai_phone_mobile'],
+                    'vat_number'   => $row['ai_vat_number'],
+                    'dni'          => $row['ai_dni'],
                 ],
                 'carrier' => [
-                    'name' => is_array($carrier->name) ? ($carrier->name[$langId] ?? '') : $carrier->name,
-                    'delay' => is_array($carrier->delay) ? ($carrier->delay[$langId] ?? '') : $carrier->delay,
-                    'tracking_url' => $order->getWsShippingNumber(),
+                    'name'         => $row['car_name'] ?? '',
+                    'delay'        => $row['car_delay'] ?? '',
+                    'tracking_url' => $row['tracking_number'] ?? '',
                 ],
                 'order_state' => [
-                    'id' => $orderState->id,
-                    'name' => is_array($orderState->name) ? ($orderState->name[$langId] ?? '') : $orderState->name,
+                    'id'   => $row['current_state'],
+                    'name' => $row['os_name'] ?? '',
                 ],
                 'products' => $productsData,
             ];
