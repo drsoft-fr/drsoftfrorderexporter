@@ -290,40 +290,24 @@ class AdminDrSoftFrExportController extends ModuleAdminController
                 throw new Exception($this->module->trans('Method not specified.'));
             }
 
-            switch ($method) {
-                case 'ftp':
-                    $transmitter = new FtpTransmitter();
-                    $config = [
-                        'host' => Tools::getValue('ftp_host'),
-                        'port' => Tools::getValue('ftp_port'),
-                        'user' => Tools::getValue('ftp_user'),
-                        // Password field is never pre-filled by the browser — fall back to stored value
-                        'pass' => Tools::getValue('ftp_pass') ?: Configuration::get('DRSOFT_FR_FTP_PASS'),
-                        'ssl' => (bool)Tools::getValue('ftp_ssl'),
-                    ];
-                    $result = $transmitter->testConnection($config);
-                    break;
-
-                case 'email':
-                    $transmitter = new EmailTransmitter();
-                    $email = Tools::getValue('email_recipient');
-                    $result = $transmitter->testEmail($email);
-                    break;
-
-                case 'webhook':
-                    $transmitter = new WebhookTransmitter();
-                    $config = [
-                        'url' => Tools::getValue('webhook_url'),
-                        'method' => Tools::getValue('webhook_method', 'POST'),
-                        'auth_type' => Tools::getValue('webhook_auth_type'),
-                        'auth_value' => Tools::getValue('webhook_auth_value'),
-                    ];
-                    $result = $transmitter->testWebhook($config);
-                    break;
-
-                default:
-                    throw new Exception($this->module->trans('Test method not supported.'));
-            }
+            $result = match ($method) {
+                'ftp' => (new FtpTransmitter())->testConnection([
+                    'host' => Tools::getValue('ftp_host'),
+                    'port' => Tools::getValue('ftp_port'),
+                    'user' => Tools::getValue('ftp_user'),
+                    // Password field is never pre-filled by the browser — fall back to stored value
+                    'pass' => Tools::getValue('ftp_pass') ?: Configuration::get('DRSOFT_FR_FTP_PASS'),
+                    'ssl'  => (bool)Tools::getValue('ftp_ssl'),
+                ]),
+                'email' => (new EmailTransmitter())->testEmail(Tools::getValue('email_recipient')),
+                'webhook' => (new WebhookTransmitter())->testWebhook([
+                    'url'        => Tools::getValue('webhook_url'),
+                    'method'     => Tools::getValue('webhook_method', 'POST'),
+                    'auth_type'  => Tools::getValue('webhook_auth_type'),
+                    'auth_value' => Tools::getValue('webhook_auth_value'),
+                ]),
+                default => throw new Exception($this->module->trans('Test method not supported.')),
+            };
 
             $this->ajaxRender(json_encode($result));
 
