@@ -208,18 +208,13 @@ class DrsoftfrorderexporterCronModuleFrontController extends ModuleFrontControll
      * @param string $frequency
      * @return int
      */
-    protected function getMinInterval($frequency)
+    protected function getMinInterval(string $frequency): int
     {
-        switch ($frequency) {
-            case 'hourly':
-                return 3600; // 1 hour
-            case 'daily':
-                return 86400; // 24 hours
-            case 'weekly':
-                return 604800; // 7 days
-            default:
-                return 86400; // Default: 24 hours
-        }
+        return match ($frequency) {
+            'hourly' => 3600,
+            'weekly' => 604800,
+            default => 86400, // daily + fallback
+        };
     }
 
     /**
