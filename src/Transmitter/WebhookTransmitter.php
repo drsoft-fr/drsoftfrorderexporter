@@ -24,6 +24,9 @@ if (!defined('_PS_VERSION_')) {
 
 final class WebhookTransmitter
 {
+    private const MAX_ATTEMPTS = 3;
+    private const RETRY_DELAY = 2; // seconds between attempts
+
     public function send(
         string $filepath,
         array  $options = []
@@ -51,21 +54,38 @@ final class WebhookTransmitter
             // Prepare the body
             $body = $this->prepareBody($filepath, $send_as);
 
-            // Submit the request
-            $response = $this->sendRequest($url, $method, $requestHeaders, $body);
+            // Submit the request with retry on transient errors (5xx / network)
+            $lastException = null;
 
-            // Check the answer
-            if ($response['http_code'] < 200 || $response['http_code'] >= 300) {
-                throw new Exception(
-                    sprintf(
+            for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
+                try {
+                    $response = $this->sendRequest($url, $method, $requestHeaders, $body);
+
+                    if ($response['http_code'] >= 200 && $response['http_code'] < 300) {
+                        return true;
+                    }
+
+                    $lastException = new Exception(sprintf(
                         'The webhook returned an error (Code: %d). Response: %s',
                         $response['http_code'],
                         substr($response['body'], 0, 200)
-                    )
-                );
+                    ));
+
+                    // Only retry on server-side errors (5xx); 4xx are permanent failures
+                    if ($response['http_code'] < 500 || $attempt === self::MAX_ATTEMPTS) {
+                        break;
+                    }
+                } catch (Exception $e) {
+                    $lastException = $e;
+                    if ($attempt === self::MAX_ATTEMPTS) {
+                        break;
+                    }
+                }
+
+                sleep(self::RETRY_DELAY);
             }
 
-            return true;
+            throw $lastException;
 
         } catch (Exception $e) {
             if (Configuration::get('DRSOFT_FR_ENABLE_LOGS')) {
