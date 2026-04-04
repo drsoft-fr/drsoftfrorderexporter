@@ -391,47 +391,4 @@ class DrSoftFrOrderExport
         };
     }
 
-    /**
-     * Check if an order can be exported
-     *
-     * @param int $orderId Order ID to check
-     * @return array ['can_export' => bool, 'message' => string]
-     * @throws PrestaShopDatabaseException
-     * @throws PrestaShopException
-     */
-    public static function canExportOrder(int $orderId): array
-    {
-        $result = [
-            'can_export' => true,
-            'message' => '',
-        ];
-
-        // Check if duplicate prevention is enabled
-        if (Configuration::get('DRSOFT_FR_PREVENT_DUPLICATE_EXPORT')) {
-            $exportStatus = DrSoftFrOrderStatus::getOrderExportStatus($orderId);
-
-            if ($exportStatus && $exportStatus['export_status'] === ExportStatusEnum::SENT->value) {
-                $result['can_export'] = false;
-                $result['message'] = sprintf(
-                    'This order was already exported on %s. Do you really want to re-export it?',
-                    date('d/m/Y H:i', strtotime($exportStatus['last_export_date']))
-                );
-            }
-        }
-
-        // Check order status filters
-        $orderStatesFilter = json_decode(Configuration::get('DRSOFT_FR_ORDER_STATES_FILTER'), true) ?: [];
-
-        if (!empty($orderStatesFilter)) {
-            $order = new Order((int)$orderId);
-            $currentState = $order->getCurrentState();
-
-            if (!in_array($currentState, $orderStatesFilter)) {
-                $result['can_export'] = false;
-                $result['message'] = 'The status of this order does not allow export.';
-            }
-        }
-
-        return $result;
-    }
 }
