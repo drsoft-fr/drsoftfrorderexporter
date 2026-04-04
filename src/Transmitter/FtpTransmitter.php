@@ -23,6 +23,9 @@ if (!defined('_PS_VERSION_')) {
 
 final class FtpTransmitter
 {
+    private const MAX_ATTEMPTS = 3;
+    private const RETRY_DELAY  = 2; // seconds between attempts
+
     /**
      * Send a file via FTP or SFTP.
      *
@@ -55,11 +58,27 @@ final class FtpTransmitter
                 throw new Exception('The file to be sent does not exist.');
             }
 
-            if ($ssl) {
-                return $this->sendViaSftp($filepath, $host, $port, $user, $pass, $path);
+            // Retry on transient errors (connection/upload); never retry auth failures
+            $lastException = null;
+            for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
+                try {
+                    if ($ssl) {
+                        return $this->sendViaSftp($filepath, $host, $port, $user, $pass, $path);
+                    }
+
+                    return $this->sendViaFtp($filepath, $host, $port, $user, $pass, $path);
+                } catch (Exception $e) {
+                    if (str_contains($e->getMessage(), 'authentication failed')) {
+                        throw $e;
+                    }
+                    $lastException = $e;
+                    if ($attempt < self::MAX_ATTEMPTS) {
+                        sleep(self::RETRY_DELAY);
+                    }
+                }
             }
 
-            return $this->sendViaFtp($filepath, $host, $port, $user, $pass, $path);
+            throw $lastException;
 
         } catch (Exception $e) {
             if (Configuration::get('DRSOFT_FR_ENABLE_LOGS')) {
