@@ -16,7 +16,6 @@ namespace DrSoftFr\Module\OrderExporter\Service;
 use Configuration;
 use DrSoftFr\Module\OrderExporter\Enum\ExportFormat;
 use DrSoftFr\Module\OrderExporter\Enum\MimeTypeEnum;
-use DrSoftFrOrderExport;
 use Exception;
 use PrestaShopLogger;
 
@@ -170,18 +169,4 @@ final class ExportService
         exit;
     }
 
-    /**
-     * Exports one or more orders (wrapper to DrSoftFrOrderExport)
-     *
-     * @param array $orderIds Order IDs to export
-     * @param ExportFormat|string $format Export format (enum or string)
-     * @param string $method Export method (will be refactored to ExportMethod)
-     * @param array $options Export options
-     *
-     * @return array Export result
-     */
-    public function exportOrders(array $orderIds, ExportFormat|string $format = 'csv', string $method = 'download', array $options = []): array
-    {
-        return DrSoftFrOrderExport::exportOrders($orderIds, $format, $method, $options);
-    }
 }

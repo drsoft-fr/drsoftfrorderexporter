@@ -114,8 +114,7 @@ class DrsoftfrorderexporterCronModuleFrontController extends ModuleFrontControll
                 }
             }
 
-            $exportService = new ExportService();
-            $result = $exportService->exportOrders($orders, $format, $method, $exportOptions);
+            $result = DrSoftFrOrderExport::exportOrders($orders, $format, $method, $exportOptions);
 
             // Update last execution date
             Configuration::updateValue('DRSOFT_FR_CRON_LAST_RUN', date('Y-m-d H:i:s'));
@@ -126,7 +125,7 @@ class DrsoftfrorderexporterCronModuleFrontController extends ModuleFrontControll
 
             // Clean up old export files
             $retentionDays = (int)Configuration::get('DRSOFT_FR_EXPORT_RETENTION_DAYS') ?: 7;
-            $exportService->cleanOldExports($retentionDays);
+            (new ExportService())->cleanOldExports($retentionDays);
 
             // Log the execution
             if (Configuration::get('DRSOFT_FR_ENABLE_LOGS')) {

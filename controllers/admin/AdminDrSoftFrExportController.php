@@ -103,8 +103,7 @@ class AdminDrSoftFrExportController extends ModuleAdminController
 
             $options = $this->resolveProfileOptions($profileId, $format, $method);
 
-            $exportService = new ExportService();
-            $result = $exportService->exportOrders([$orderId], $options['format'], $options['method'], $options['export_options']);
+            $result = DrSoftFrOrderExport::exportOrders([$orderId], $options['format'], $options['method'], $options['export_options']);
 
             if (!$result['success']) {
                 throw new Exception($result['message']);
@@ -171,8 +170,7 @@ class AdminDrSoftFrExportController extends ModuleAdminController
 
             $options = $this->resolveProfileOptions($profileId, $format, $method);
 
-            $exportService = new ExportService();
-            $result = $exportService->exportOrders($orderIds, $options['format'], $options['method'], $options['export_options']);
+            $result = DrSoftFrOrderExport::exportOrders($orderIds, $options['format'], $options['method'], $options['export_options']);
 
             if (!$result['success']) {
                 throw new Exception($result['message']);
