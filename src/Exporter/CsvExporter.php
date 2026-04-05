@@ -33,13 +33,15 @@ final class CsvExporter extends AbstractExporter
      * Export orders to a CSV file.
      *
      * Supported options (all optional):
-     *  - columns        string[]  Ordered list of field keys to export
-     *  - custom_headers string[]  Override header labels (pre-built by profile)
-     *  - custom_columns array     [{label, value}] fixed-value columns (__custom_N)
-     *  - delimiter      string    Field separator (default: ';')
-     *  - enclosure      string    Field enclosure (default: '"')
-     *  - encoding       string    'UTF-8' (with BOM) or 'ISO-8859-1' (default: 'UTF-8')
-     *  - line_ending    string    Row terminator: "\n" | "\r\n" | "\r" (default: "\n")
+     *  - columns             string[]  Ordered list of field keys to export
+     *  - custom_headers      string[]  Override header labels (pre-built by profile)
+     *  - custom_columns      array     [{label, value}] fixed-value columns (__custom_N)
+     *  - delimiter           string    Field separator (default: ';')
+     *  - enclosure           string    Field enclosure (default: '"')
+     *  - encoding            string    'UTF-8' (with BOM) or 'ISO-8859-1' (default: 'UTF-8')
+     *  - line_ending         string    Row terminator: "\n" | "\r\n" | "\r" (default: "\n")
+     *  - row_mode            string    'per_product' (default) or 'per_order'
+     *  - aggregate_separator string    Separator for aggregated product fields in per_order mode (default: ' | ')
      *
      * @param array $ordersData Structured order data from ExportService
      * @param string $filepath Absolute path to the output file
@@ -77,10 +79,19 @@ final class CsvExporter extends AbstractExporter
             $headers = $this->getHeaders($options);
             fputcsv($handle, $headers, $this->delimiter, $this->enclosure, escape: '\\', eol: $eol);
 
+            $rowMode = $this->getRowMode($options);
+
             foreach ($ordersData as $orderData) {
-                foreach ($orderData['products'] as $product) {
-                    $row = $this->formatRow($orderData, $product, $options);
+                if ($rowMode === 'per_order') {
+                    $row = $this->formatOrderRow($orderData, $options);
                     fputcsv($handle, $row, $this->delimiter, $this->enclosure, escape: '\\', eol: $eol);
+                } else {
+                    // per_product: emit at least 1 row even when the order has no products
+                    $products = !empty($orderData['products']) ? $orderData['products'] : [[]];
+                    foreach ($products as $product) {
+                        $row = $this->formatRow($orderData, $product, $options);
+                        fputcsv($handle, $row, $this->delimiter, $this->enclosure, escape: '\\', eol: $eol);
+                    }
                 }
             }
 

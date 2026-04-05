@@ -25,12 +25,21 @@ if (!defined('_PS_VERSION_')) {
  * Shared base for tabular exporters (CSV, Excel).
  *
  * Provides:
- *  - getColumnValue()  — resolves a field key to its scalar value from order data
- *  - getHeaders()      — builds the ordered header row from options
- *  - formatRow()       — builds a data row from order/product data
+ *  - getColumnValue()        — resolves a field key to its scalar value from order data
+ *  - getHeaders()            — builds the ordered header row from options
+ *  - formatRow()             — builds a data row from order/product data
+ *  - getRowMode()            — returns 'per_product' or 'per_order'
+ *  - aggregateProductField() — aggregates a product field across all products of an order
+ *  - formatOrderRow()        — builds 1 row per order (per_order mode)
  *
  * Custom columns (keys prefixed "__custom_N") are resolved against
  * options['custom_columns'][N] = ['label' => '...', 'value' => '...'].
+ *
+ * Row modes:
+ *  - per_product (default): one row per product line. Orders with 0 products emit
+ *    one row with empty product fields (avoids silently losing orders).
+ *  - per_order: one row per order; product fields are aggregated using
+ *    options['aggregate_separator'] (default ' | ').
  */
 abstract class AbstractExporter
 {
@@ -214,6 +223,117 @@ abstract class AbstractExporter
         $row = [];
         foreach (array_keys($availableColumns) as $columnKey) {
             $row[] = $this->getColumnValue($columnKey, $orderData, $product);
+        }
+        return $row;
+    }
+
+    /**
+     * Return the export row mode: 'per_product' (default) or 'per_order'.
+     *
+     * @param array $options
+     * @return string
+     */
+    protected function getRowMode(array $options): string
+    {
+        $mode = $options['row_mode'] ?? 'per_product';
+        return $mode === 'per_order' ? 'per_order' : 'per_product';
+    }
+
+    /**
+     * Aggregate a product field across all products of an order.
+     *
+     * Numeric fields (quantity, prices, totals) are summed.
+     * String fields are joined with the separator.
+     *
+     * @param string $field ExportFieldEnum value
+     * @param array $products List of product arrays from orderData['products']
+     * @param string $sep Separator used for string fields
+     * @return string
+     */
+    protected function aggregateProductField(
+        string $field,
+        array  $products,
+        string $sep
+    ): string
+    {
+        if (empty($products)) {
+            return '';
+        }
+
+        $enum = ExportFieldEnum::tryFrom($field);
+        if (!$enum) {
+            return '';
+        }
+
+        // Numeric fields: sum all products
+        $numericFields = [
+            ExportFieldEnum::PRODUCT_QUANTITY,
+            ExportFieldEnum::PRODUCT_PRICE_TAX_EXCL,
+            ExportFieldEnum::PRODUCT_PRICE_TAX_INCL,
+            ExportFieldEnum::PRODUCT_TOTAL_TAX_EXCL,
+            ExportFieldEnum::PRODUCT_TOTAL_TAX_INCL,
+            ExportFieldEnum::PRODUCT_TAX_RATE,
+        ];
+
+        if (in_array($enum, $numericFields, true)) {
+            $sum = 0.0;
+            foreach ($products as $product) {
+                $sum += (float)$this->getColumnValue($field, [], $product);
+            }
+            return (string)$sum;
+        }
+
+        // String fields: join unique non-empty values
+        $values = [];
+        foreach ($products as $product) {
+            $value = (string)$this->getColumnValue($field, [], $product);
+            if ($value !== '' && !in_array($value, $values, true)) {
+                $values[] = $value;
+            }
+        }
+        return implode($sep, $values);
+    }
+
+    /**
+     * Build 1 row per order (per_order mode).
+     *
+     * For order-level fields: uses the order data directly.
+     * For product-level fields: aggregates across all products.
+     * For custom columns: emits the fixed value.
+     *
+     * @param array $orderData
+     * @param array $options
+     * @return array<string|int|float>
+     */
+    protected function formatOrderRow(array $orderData, array $options = []): array
+    {
+        $availableColumns = $this->getAvailableColumns();
+        $customColumns = $options['custom_columns'] ?? [];
+        $sep = $options['aggregate_separator'] ?? ' | ';
+        $products = $orderData['products'] ?? [];
+
+        $columns = (isset($options['columns']) && is_array($options['columns']) && !empty($options['columns']))
+            ? $options['columns']
+            : array_keys($availableColumns);
+
+        $row = [];
+        foreach ($columns as $columnKey) {
+            if (str_starts_with($columnKey, '__custom_')) {
+                $idx = (int)substr($columnKey, 9);
+                $row[] = $customColumns[$idx]['value'] ?? '';
+                continue;
+            }
+
+            if (!isset($availableColumns[$columnKey])) {
+                continue;
+            }
+
+            $enum = ExportFieldEnum::tryFrom($columnKey);
+            if ($enum && $enum->isProductField()) {
+                $row[] = $this->aggregateProductField($columnKey, $products, $sep);
+            } else {
+                $row[] = $this->getColumnValue($columnKey, $orderData);
+            }
         }
         return $row;
     }

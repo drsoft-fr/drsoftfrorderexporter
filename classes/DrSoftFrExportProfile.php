@@ -152,10 +152,12 @@ class DrSoftFrExportProfile extends ObjectModel
 
     /**
      * Build the $options array expected by the exporters:
-     *   'columns'        => string[]   — ordered column keys (may include __custom_N)
-     *   'custom_headers' => string[]   — ordered labels matching columns
-     *   'custom_columns' => array      — [{label, value}] for fixed-value columns
-     *   + any format-specific options (delimiter, line_ending, …) from $extra
+     *   'columns'             => string[]   — ordered column keys (may include __custom_N)
+     *   'custom_headers'      => string[]   — ordered labels matching columns
+     *   'custom_columns'      => array      — [{label, value}] for fixed-value columns
+     *   'row_mode'            => string     — 'per_product' or 'per_order' (CSV/Excel only)
+     *   'aggregate_separator' => string     — separator for per_order aggregation
+     *   + any other format-specific options (delimiter, line_ending, …) from $extra
      *
      * Falls back to ExportFieldEnum default label when no custom label is provided.
      * For __custom_N keys the label comes from extra['custom_columns'][N]['label'].

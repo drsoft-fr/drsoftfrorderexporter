@@ -31,14 +31,16 @@ if (!defined('_PS_VERSION_')) {
  * Falls back to CsvExporter if PhpSpreadsheet is not installed.
  *
  * Supported options (all optional):
- *  - columns        string[]  Ordered list of field keys to export
- *  - custom_headers string[]  Override header labels (pre-built by profile)
- *  - custom_columns array     [{label, value}] fixed-value columns (__custom_N)
- *  - sheet_title    string    Worksheet name (default: 'Orders Export')
- *  - freeze_header  bool      Freeze row 1 (default: true)
- *  - auto_filter    bool      Auto-filter on headers (default: true)
- *  - bold_header    bool      Bold header row (default: true)
- *  - auto_size      bool      Auto-size columns (default: true)
+ *  - columns             string[]  Ordered list of field keys to export
+ *  - custom_headers      string[]  Override header labels (pre-built by profile)
+ *  - custom_columns      array     [{label, value}] fixed-value columns (__custom_N)
+ *  - sheet_title         string    Worksheet name (default: 'Orders Export')
+ *  - freeze_header       bool      Freeze row 1 (default: true)
+ *  - auto_filter         bool      Auto-filter on headers (default: true)
+ *  - bold_header         bool      Bold header row (default: true)
+ *  - auto_size           bool      Auto-size columns (default: true)
+ *  - row_mode            string    'per_product' (default) or 'per_order'
+ *  - aggregate_separator string    Separator for aggregated product fields in per_order mode (default: ' | ')
  */
 final class ExcelExporter extends AbstractExporter
 {
@@ -80,15 +82,29 @@ final class ExcelExporter extends AbstractExporter
             }
 
             $row = 2;
+            $rowMode = $this->getRowMode($options);
+
             foreach ($ordersData as $orderData) {
-                foreach ($orderData['products'] as $product) {
-                    $rowData = $this->formatRow($orderData, $product, $options);
+                if ($rowMode === 'per_order') {
+                    $rowData = $this->formatOrderRow($orderData, $options);
                     $col = 'A';
                     foreach ($rowData as $value) {
                         $sheet->setCellValue($col . $row, $value);
                         $col++;
                     }
                     $row++;
+                } else {
+                    // per_product: emit at least 1 row even when the order has no products
+                    $products = !empty($orderData['products']) ? $orderData['products'] : [[]];
+                    foreach ($products as $product) {
+                        $rowData = $this->formatRow($orderData, $product, $options);
+                        $col = 'A';
+                        foreach ($rowData as $value) {
+                            $sheet->setCellValue($col . $row, $value);
+                            $col++;
+                        }
+                        $row++;
+                    }
                 }
             }
 

@@ -10,6 +10,7 @@ import Alpine from 'alpinejs';
  *  - Column reordering (↑ / ↓)
  *  - Custom columns with a fixed value (appended as __custom_N in the columns array)
  *  - CSV-specific configuration: separator and line ending
+ *  - Row mode: per_product (default) or per_order with configurable aggregate separator
  *
  * @param {string} ajaxUrl        - Admin controller AJAX URL
  * @param {Array}  availableFields - Array of {key, label, category} from ExportFieldEnum
@@ -40,6 +41,9 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
     /** CSV-specific options. */
     csvDelimiter: ';',
     csvLineEnding: '\n',
+    /** Row mode (CSV + Excel only). */
+    rowMode: 'per_product',
+    aggregateSeparator: ' | ',
   },
 
   // ── Computed ──────────────────────────────────────────────────────────────
@@ -90,6 +94,8 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
       customColumns: [],
       csvDelimiter: ';',
       csvLineEnding: '\n',
+      rowMode: 'per_product',
+      aggregateSeparator: ' | ',
     };
     this.showForm = true;
   },
@@ -114,6 +120,8 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
       customColumns: opts.custom_columns || [],
       csvDelimiter: opts.delimiter || ';',
       csvLineEnding: opts.line_ending || '\n',
+      rowMode: opts.row_mode || 'per_product',
+      aggregateSeparator: opts.aggregate_separator || ' | ',
     };
     this.showForm = true;
   },
@@ -269,6 +277,12 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
       if (this.form.export_format === 'csv') {
         options.delimiter = this.form.csvDelimiter;
         options.line_ending = this.form.csvLineEnding;
+      }
+      if (['csv', 'excel'].includes(this.form.export_format)) {
+        options.row_mode = this.form.rowMode;
+        if (this.form.rowMode === 'per_order') {
+          options.aggregate_separator = this.form.aggregateSeparator;
+        }
       }
       if (this.form.customColumns.length > 0) {
         options.custom_columns = this.form.customColumns.map((c) => ({

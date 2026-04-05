@@ -161,6 +161,63 @@
                 </div>
             </div>
 
+            {* ── Row mode (CSV + Excel only) ── *}
+            <div x-show="['csv', 'excel'].includes(form.export_format)"
+                 class="drsoft:border drsoft:border-indigo-200 drsoft:rounded-lg drsoft:p-4 drsoft:mb-4 drsoft:bg-indigo-50">
+
+                <p class="drsoft:text-sm drsoft:font-semibold drsoft:text-indigo-800 drsoft:mb-3">
+                    <i class="icon-table"></i>
+                    {l s='Row mode' mod='drsoftfrorderexporter'}
+                </p>
+
+                <div class="drsoft:flex drsoft:flex-col drsoft:gap-2 drsoft:mb-3">
+
+                    <label class="drsoft:flex drsoft:items-start drsoft:gap-2 drsoft:cursor-pointer">
+                        <input type="radio" x-model="form.rowMode" value="per_product"
+                               class="drsoft:mt-1 drsoft:shrink-0">
+                        <span>
+                            <span class="drsoft:text-sm drsoft:font-medium">
+                                {l s='One row per product (default)' mod='drsoftfrorderexporter'}
+                            </span>
+                            <br>
+                            <span class="drsoft:text-xs drsoft:text-gray-500">
+                                {l s='Each product line of an order becomes a separate row. Ideal for stock or supplier reorders.' mod='drsoftfrorderexporter'}
+                            </span>
+                        </span>
+                    </label>
+
+                    <label class="drsoft:flex drsoft:items-start drsoft:gap-2 drsoft:cursor-pointer">
+                        <input type="radio" x-model="form.rowMode" value="per_order"
+                               class="drsoft:mt-1 drsoft:shrink-0">
+                        <span>
+                            <span class="drsoft:text-sm drsoft:font-medium">
+                                {l s='One row per order' mod='drsoftfrorderexporter'}
+                            </span>
+                            <br>
+                            <span class="drsoft:text-xs drsoft:text-gray-500">
+                                {l s='One row per order; product fields are aggregated. Ideal for shipping software (Sendcloud, ShipStation…).' mod='drsoftfrorderexporter'}
+                            </span>
+                        </span>
+                    </label>
+
+                </div>
+
+                {* Aggregate separator — visible only in per_order mode *}
+                <div x-show="form.rowMode === 'per_order'" class="drsoft:mt-2">
+                    <label class="drsoft:text-sm drsoft:mb-1 drsoft:block">
+                        {l s='Product field separator' mod='drsoftfrorderexporter'}
+                    </label>
+                    <input type="text"
+                           class="form-control input-sm drsoft:max-w-xs"
+                           x-model="form.aggregateSeparator"
+                           placeholder=" | ">
+                    <p class="text-muted small drsoft:mt-1">
+                        {l s='Used to join multiple product values in a single cell (e.g. "Product A | Product B").' mod='drsoftfrorderexporter'}
+                    </p>
+                </div>
+
+            </div>
+
             {* Default toggle *}
             <div class="form-group">
                 <div class="checkbox">
