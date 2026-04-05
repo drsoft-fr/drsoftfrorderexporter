@@ -76,6 +76,11 @@ abstract class AbstractExporter
             }
         }
 
+        // Product fields require product data; return empty string if no product (e.g. order with 0 products)
+        if ($column->isProductField() && empty($product)) {
+            return '';
+        }
+
         return match ($column) {
             // Order
             ExportFieldEnum::ORDER_ID => $orderData['order']['id'],
