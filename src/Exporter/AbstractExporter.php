@@ -273,12 +273,17 @@ abstract class AbstractExporter
             return '';
         }
 
-        // Only sum fields where aggregation is semantically meaningful
-        $sumIntFields = [ExportFieldEnum::PRODUCT_QUANTITY];
-        $sumFloatFields = [
-            ExportFieldEnum::PRODUCT_TOTAL_TAX_EXCL,
-            ExportFieldEnum::PRODUCT_TOTAL_TAX_INCL,
-        ];
+        // Only sum fields where aggregation is semantically meaningful.
+        // Static to avoid rebuilding these constant arrays on every call.
+        static $sumIntFields = null;
+        static $sumFloatFields = null;
+        if ($sumIntFields === null) {
+            $sumIntFields = [ExportFieldEnum::PRODUCT_QUANTITY];
+            $sumFloatFields = [
+                ExportFieldEnum::PRODUCT_TOTAL_TAX_EXCL,
+                ExportFieldEnum::PRODUCT_TOTAL_TAX_INCL,
+            ];
+        }
 
         if (in_array($enum, $sumIntFields, true)) {
             $sum = 0;
