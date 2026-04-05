@@ -242,12 +242,15 @@ abstract class AbstractExporter
     /**
      * Aggregate a product field across all products of an order.
      *
-     * Numeric fields (quantity, prices, totals) are summed.
-     * String fields are joined with the separator.
+     * Summed fields (quantity + totals): PRODUCT_QUANTITY, PRODUCT_TOTAL_TAX_EXCL, PRODUCT_TOTAL_TAX_INCL.
+     * All other product fields: unique non-empty values joined with $sep.
+     *
+     * Unit prices (PRODUCT_PRICE_*) and tax rates (PRODUCT_TAX_RATE) are intentionally NOT summed
+     * because summing per-unit values is semantically meaningless across different products.
      *
      * @param string $field ExportFieldEnum value
      * @param array $products List of product arrays from orderData['products']
-     * @param string $sep Separator used for string fields
+     * @param string $sep Separator used for non-summed fields
      * @return string
      */
     protected function aggregateProductField(
@@ -265,25 +268,30 @@ abstract class AbstractExporter
             return '';
         }
 
-        // Numeric fields: sum all products
-        $numericFields = [
-            ExportFieldEnum::PRODUCT_QUANTITY,
-            ExportFieldEnum::PRODUCT_PRICE_TAX_EXCL,
-            ExportFieldEnum::PRODUCT_PRICE_TAX_INCL,
+        // Only sum fields where aggregation is semantically meaningful
+        $sumIntFields = [ExportFieldEnum::PRODUCT_QUANTITY];
+        $sumFloatFields = [
             ExportFieldEnum::PRODUCT_TOTAL_TAX_EXCL,
             ExportFieldEnum::PRODUCT_TOTAL_TAX_INCL,
-            ExportFieldEnum::PRODUCT_TAX_RATE,
         ];
 
-        if (in_array($enum, $numericFields, true)) {
-            $sum = 0.0;
+        if (in_array($enum, $sumIntFields, true)) {
+            $sum = 0;
             foreach ($products as $product) {
-                $sum += (float)$this->getColumnValue($field, [], $product);
+                $sum += (int)$this->getColumnValue($field, [], $product);
             }
             return (string)$sum;
         }
 
-        // String fields: join unique non-empty values
+        if (in_array($enum, $sumFloatFields, true)) {
+            $sum = 0.0;
+            foreach ($products as $product) {
+                $sum += (float)$this->getColumnValue($field, [], $product);
+            }
+            return number_format($sum, 2, '.', '');
+        }
+
+        // All other fields (references, names, unit prices, tax rates…): join unique non-empty values
         $values = [];
         foreach ($products as $product) {
             $value = (string)$this->getColumnValue($field, [], $product);
