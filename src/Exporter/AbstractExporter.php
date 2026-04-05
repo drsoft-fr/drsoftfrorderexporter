@@ -290,7 +290,7 @@ abstract class AbstractExporter
         if (in_array($enum, self::SUM_INT_FIELDS, true)) {
             $sum = 0;
             foreach ($products as $product) {
-                $sum += (int)$this->getColumnValue($field, [], $product);
+                $sum += (int)$this->getColumnValue($enum, [], $product);
             }
             return (string)$sum;
         }
@@ -298,7 +298,7 @@ abstract class AbstractExporter
         if (in_array($enum, self::SUM_FLOAT_FIELDS, true)) {
             $sum = 0.0;
             foreach ($products as $product) {
-                $sum += (float)$this->getColumnValue($field, [], $product);
+                $sum += (float)$this->getColumnValue($enum, [], $product);
             }
             return number_format($sum, 2, '.', '');
         }
@@ -306,7 +306,7 @@ abstract class AbstractExporter
         // All other fields (references, names, unit prices, tax rates…): join unique non-empty values
         $values = [];
         foreach ($products as $product) {
-            $value = (string)$this->getColumnValue($field, [], $product);
+            $value = (string)$this->getColumnValue($enum, [], $product);
             if ($value !== '' && !in_array($value, $values, true)) {
                 $values[] = $value;
             }
