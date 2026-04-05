@@ -44,6 +44,20 @@ if (!defined('_PS_VERSION_')) {
 abstract class AbstractExporter
 {
     /**
+     * Product fields whose values are summed (integer) across products in per_order mode.
+     * All other product fields join unique values with the aggregate separator.
+     */
+    private const SUM_INT_FIELDS = [ExportFieldEnum::PRODUCT_QUANTITY];
+
+    /**
+     * Product fields whose values are summed (float, 2 decimals) across products in per_order mode.
+     */
+    private const SUM_FLOAT_FIELDS = [
+        ExportFieldEnum::PRODUCT_TOTAL_TAX_EXCL,
+        ExportFieldEnum::PRODUCT_TOTAL_TAX_INCL,
+    ];
+
+    /**
      * Return the available columns map [key => label].
      * Override in subclasses when a subset of fields must be excluded.
      *
@@ -273,19 +287,7 @@ abstract class AbstractExporter
             return '';
         }
 
-        // Only sum fields where aggregation is semantically meaningful.
-        // Static to avoid rebuilding these constant arrays on every call.
-        static $sumIntFields = null;
-        static $sumFloatFields = null;
-        if ($sumIntFields === null) {
-            $sumIntFields = [ExportFieldEnum::PRODUCT_QUANTITY];
-            $sumFloatFields = [
-                ExportFieldEnum::PRODUCT_TOTAL_TAX_EXCL,
-                ExportFieldEnum::PRODUCT_TOTAL_TAX_INCL,
-            ];
-        }
-
-        if (in_array($enum, $sumIntFields, true)) {
+        if (in_array($enum, self::SUM_INT_FIELDS, true)) {
             $sum = 0;
             foreach ($products as $product) {
                 $sum += (int)$this->getColumnValue($field, [], $product);
@@ -293,7 +295,7 @@ abstract class AbstractExporter
             return (string)$sum;
         }
 
-        if (in_array($enum, $sumFloatFields, true)) {
+        if (in_array($enum, self::SUM_FLOAT_FIELDS, true)) {
             $sum = 0.0;
             foreach ($products as $product) {
                 $sum += (float)$this->getColumnValue($field, [], $product);
