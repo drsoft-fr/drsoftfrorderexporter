@@ -267,23 +267,18 @@ abstract class AbstractExporter
      * Unit prices (PRODUCT_PRICE_*) and tax rates (PRODUCT_TAX_RATE) are intentionally NOT summed
      * because summing per-unit values is semantically meaningless across different products.
      *
-     * @param string $field ExportFieldEnum value
+     * @param ExportFieldEnum $enum
      * @param array $products List of product arrays from orderData['products']
      * @param string $sep Separator used for non-summed fields
      * @return string
      */
     protected function aggregateProductField(
-        string $field,
-        array  $products,
-        string $sep
+        ExportFieldEnum $enum,
+        array           $products,
+        string          $sep
     ): string
     {
         if (empty($products)) {
-            return '';
-        }
-
-        $enum = ExportFieldEnum::tryFrom($field);
-        if (!$enum) {
             return '';
         }
 
