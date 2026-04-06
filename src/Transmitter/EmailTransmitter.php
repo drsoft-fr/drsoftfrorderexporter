@@ -142,18 +142,28 @@ final class EmailTransmitter
     {
         try {
             $shopName = Configuration::get('PS_SHOP_NAME');
-            $subject = sprintf('[%s] Configuration test drSoft.fr', $shopName);
-            $message = "This is a test email to validate the configuration of the drSoft.fr export.";
+            $subject = sprintf('[%s] Configuration test — drSoft.fr Order Exporter', $shopName);
 
             $sent = Mail::Send(
                 (int)Configuration::get('PS_LANG_DEFAULT'),
-                null,
+                'drsoft_fr_order_exporter',
                 $subject,
-                ['message' => $message],
+                [
+                    '{message}'   => 'This is a test email to validate the email configuration of drSoft.fr Order Exporter.',
+                    '{shop_name}' => $shopName,
+                    '{filename}'  => '-',
+                    '{date}'      => date('d/m/Y H:i:s'),
+                ],
                 $recipient,
                 null,
                 Configuration::get('PS_SHOP_EMAIL'),
-                $shopName
+                $shopName,
+                null,
+                null,
+                _PS_MODULE_DIR_ . 'drsoftfrorderexporter/mails/',
+                false,
+                null,
+                null
             );
 
             if (!$sent) {
