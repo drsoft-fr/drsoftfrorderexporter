@@ -350,7 +350,7 @@ abstract class AbstractExporter
 
             $enum = ExportFieldEnum::tryFrom($columnKey);
             if ($enum && $enum->isProductField()) {
-                $row[] = $this->aggregateProductField($columnKey, $products, $sep);
+                $row[] = $this->aggregateProductField($enum, $products, $sep);
             } else {
                 $row[] = $this->getColumnValue($columnKey, $orderData);
             }
