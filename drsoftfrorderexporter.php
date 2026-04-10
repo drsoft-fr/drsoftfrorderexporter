@@ -39,7 +39,7 @@ class drsoftfrorderexporter extends Module
     {
         $this->name = 'drsoftfrorderexporter';
         $this->tab = 'shipping_logistics';
-        $this->version = '1.0.0';
+        $this->version = '1.1.0';
         $this->author = 'drSoft.fr';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = [
