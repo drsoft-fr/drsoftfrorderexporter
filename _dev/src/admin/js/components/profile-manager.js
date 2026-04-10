@@ -36,7 +36,11 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
     columns: [],
     /** { [key]: string } — custom header label for regular columns. */
     customLabels: {},
-    /** [{label: string, value: string}] — fixed-value custom columns. */
+    /**
+     * Custom columns. Each entry:
+     * {label, type, value, field, fields, separator, primary, fallback, format, offset_days}
+     * type: 'fixed' | 'field' | 'concat' | 'fallback' | 'date'
+     */
     customColumns: [],
     /** CSV-specific options. */
     csvDelimiter: ';',
@@ -77,7 +81,11 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
   },
 
   parseColumns(json) {
-    try { return JSON.parse(json) || []; } catch { return []; }
+    try {
+      return JSON.parse(json) || [];
+    } catch {
+      return [];
+    }
   },
 
   // ── Form helpers ──────────────────────────────────────────────────────────
@@ -100,15 +108,60 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
     this.showForm = true;
   },
 
+  /** Return a blank custom column with all fields initialized. */
+  blankCustomColumn(label = '') {
+    return {
+      label,
+      type: 'fixed',
+      // fixed
+      value: '',
+      // field
+      field: '',
+      // concat
+      fields: [],
+      separator: ' ',
+      // fallback
+      primary: '',
+      fallback: '',
+      // date
+      format: 'Y-m-d',
+      offset_days: 0,
+    };
+  },
+
+  /** Change the type of a custom column, resetting type-specific fields. */
+  setCustomColumnType(idx, type) {
+    const col = this.form.customColumns[idx];
+    if (!col) return;
+    col.type = type;
+    // Reset type-specific fields to avoid stale values being serialized
+    col.value = '';
+    col.field = '';
+    col.fields = [];
+    col.separator = ' ';
+    col.primary = '';
+    col.fallback = '';
+    col.format = 'Y-m-d';
+    col.offset_days = 0;
+  },
+
   editProfile(profile) {
     this.editingId = profile.id_export_profile;
 
     const cols = this.parseColumns(profile.columns);
     let labels = {};
-    try { labels = JSON.parse(profile.column_labels || '{}') || {}; } catch { labels = {}; }
+    try {
+      labels = JSON.parse(profile.column_labels || '{}') || {};
+    } catch {
+      labels = {};
+    }
 
     let opts = {};
-    try { opts = JSON.parse(profile.options || '{}') || {}; } catch { opts = {}; }
+    try {
+      opts = JSON.parse(profile.options || '{}') || {};
+    } catch {
+      opts = {};
+    }
 
     this.form = {
       name: profile.name,
@@ -117,7 +170,10 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
       is_default: parseInt(profile.is_default || '') === 1,
       columns: cols,
       customLabels: labels,
-      customColumns: opts.custom_columns || [],
+      customColumns: (opts.custom_columns || []).map((c) => ({
+        ...this.blankCustomColumn(c.label || ''),
+        ...c,
+      })),
       csvDelimiter: opts.delimiter || ';',
       csvLineEnding: opts.line_ending || '\n',
       rowMode: opts.row_mode || 'per_product',
@@ -222,8 +278,49 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
 
   addCustomColumn() {
     const idx = this.form.customColumns.length;
-    this.form.customColumns.push({ label: '', value: '' });
+    this.form.customColumns.push(this.blankCustomColumn());
     this.form.columns.push(`__custom_${idx}`);
+  },
+
+  /**
+   * Import CSV template: parse the first line of a CSV file to extract headers,
+   * then create one custom column per header with type 'fixed'.
+   */
+  importCsvTemplate(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const text = e.target.result || '';
+      // Read only the first line
+      const firstLine = text.split(/\r?\n/)[0] || '';
+      if (!firstLine) return;
+
+      // Auto-detect delimiter: count occurrences of ; vs ,
+      const countSemicolon = (firstLine.match(/;/g) || []).length;
+      const countComma = (firstLine.match(/,/g) || []).length;
+      const delimiter = countSemicolon >= countComma ? ';' : ',';
+
+      // Split, strip surrounding quotes if present
+      const headers = firstLine
+        .split(delimiter)
+        .map((h) => h.trim().replace(/^["']|["']$/g, ''));
+
+      let added = 0;
+      for (const header of headers) {
+        if (!header) continue;
+        const idx = this.form.customColumns.length;
+        this.form.customColumns.push(this.blankCustomColumn(header));
+        this.form.columns.push(`__custom_${idx}`);
+        added++;
+      }
+
+      if (added > 0) {
+        DrSoftFrExport.showSuccess(
+          `${added} column(s) imported from CSV template.`
+        );
+      }
+    };
+    reader.readAsText(file);
   },
 
   removeCustomColumn(idx) {
@@ -256,15 +353,42 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
       return;
     }
 
-    const regularColumns = this.form.columns.filter((k) => !k.startsWith('__custom_'));
+    const regularColumns = this.form.columns.filter(
+      (k) => !k.startsWith('__custom_')
+    );
     if (regularColumns.length === 0 && this.form.customColumns.length === 0) {
       DrSoftFrExport.showError('Please select at least one column.');
       return;
     }
 
-    for (const col of this.form.customColumns) {
+    for (const [i, col] of this.form.customColumns.entries()) {
       if (!col.label.trim()) {
-        DrSoftFrExport.showError('Each custom column must have a label.');
+        DrSoftFrExport.showError(`Column ${i + 1}: label is required.`);
+        return;
+      }
+      const type = col.type || 'fixed';
+      if (type === 'field' && !col.field) {
+        DrSoftFrExport.showError(
+          `Column "${col.label}": a field must be selected.`
+        );
+        return;
+      }
+      if (type === 'concat' && (!col.fields || col.fields.length < 2)) {
+        DrSoftFrExport.showError(
+          `Column "${col.label}": at least 2 fields are required for concatenation.`
+        );
+        return;
+      }
+      if (type === 'fallback' && (!col.primary || !col.fallback)) {
+        DrSoftFrExport.showError(
+          `Column "${col.label}": primary and fallback fields are required.`
+        );
+        return;
+      }
+      if (type === 'date' && !col.format) {
+        DrSoftFrExport.showError(
+          `Column "${col.label}": date format is required.`
+        );
         return;
       }
     }
@@ -285,10 +409,29 @@ Alpine.data('profileManager', (ajaxUrl, availableFields) => ({
         }
       }
       if (this.form.customColumns.length > 0) {
-        options.custom_columns = this.form.customColumns.map((c) => ({
-          label: c.label.trim(),
-          value: c.value,
-        }));
+        options.custom_columns = this.form.customColumns.map((c) => {
+          const type = c.type || 'fixed';
+          const col = { label: c.label.trim(), type };
+          if (type === 'fixed') {
+            col.value = c.value;
+          }
+          if (type === 'field') {
+            col.field = c.field;
+          }
+          if (type === 'concat') {
+            col.fields = c.fields;
+            col.separator = c.separator || ' ';
+          }
+          if (type === 'fallback') {
+            col.primary = c.primary;
+            col.fallback = c.fallback;
+          }
+          if (type === 'date') {
+            col.format = c.format || 'Y-m-d';
+            col.offset_days = parseInt(c.offset_days || 0, 10);
+          }
+          return col;
+        });
       }
 
       const body = new URLSearchParams({
