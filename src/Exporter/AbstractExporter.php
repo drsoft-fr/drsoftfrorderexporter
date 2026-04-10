@@ -154,9 +154,9 @@ abstract class AbstractExporter
 
             // Product — dimensions & weight
             ExportFieldEnum::PRODUCT_WEIGHT => number_format((float)$product['weight'], 3, '.', ''),
-            ExportFieldEnum::PRODUCT_WIDTH  => number_format((float)$product['width'], 2, '.', ''),
+            ExportFieldEnum::PRODUCT_WIDTH => number_format((float)$product['width'], 2, '.', ''),
             ExportFieldEnum::PRODUCT_HEIGHT => number_format((float)$product['height'], 2, '.', ''),
-            ExportFieldEnum::PRODUCT_DEPTH  => number_format((float)$product['depth'], 2, '.', ''),
+            ExportFieldEnum::PRODUCT_DEPTH => number_format((float)$product['depth'], 2, '.', ''),
 
             // Totals
             ExportFieldEnum::TOTAL_PAID_TAX_EXCL => number_format((float)$orderData['order']['total_paid_tax_excl'], 2, '.', ''),
@@ -167,11 +167,11 @@ abstract class AbstractExporter
 
             // Order-level computed fields
             ExportFieldEnum::ORDER_TOTAL_QUANTITY => (int)($orderData['order']['total_quantity'] ?? 0),
-            ExportFieldEnum::ORDER_TOTAL_WEIGHT   => number_format((float)($orderData['order']['total_weight'] ?? 0), 3, '.', ''),
-            ExportFieldEnum::ORDER_MAX_WEIGHT     => number_format((float)($orderData['order']['max_weight'] ?? 0), 3, '.', ''),
-            ExportFieldEnum::ORDER_MAX_HEIGHT     => number_format((float)($orderData['order']['max_height'] ?? 0), 2, '.', ''),
-            ExportFieldEnum::ORDER_MAX_WIDTH      => number_format((float)($orderData['order']['max_width'] ?? 0), 2, '.', ''),
-            ExportFieldEnum::ORDER_MAX_DEPTH      => number_format((float)($orderData['order']['max_depth'] ?? 0), 2, '.', ''),
+            ExportFieldEnum::ORDER_TOTAL_WEIGHT => number_format((float)($orderData['order']['total_weight'] ?? 0), 3, '.', ''),
+            ExportFieldEnum::ORDER_MAX_WEIGHT => number_format((float)($orderData['order']['max_weight'] ?? 0), 3, '.', ''),
+            ExportFieldEnum::ORDER_MAX_HEIGHT => number_format((float)($orderData['order']['max_height'] ?? 0), 2, '.', ''),
+            ExportFieldEnum::ORDER_MAX_WIDTH => number_format((float)($orderData['order']['max_width'] ?? 0), 2, '.', ''),
+            ExportFieldEnum::ORDER_MAX_DEPTH => number_format((float)($orderData['order']['max_depth'] ?? 0), 2, '.', ''),
 
             default => '',
         };
@@ -223,9 +223,56 @@ abstract class AbstractExporter
     }
 
     /**
+     * Resolve a custom column definition (__custom_N) to its scalar value.
+     *
+     * Supported types:
+     *  - 'fixed'    (default): returns col['value']
+     *  - 'field':   maps to an ExportFieldEnum value
+     *  - 'concat':  joins col['fields'] with col['separator']
+     *  - 'fallback': col['primary'] if non-empty, else col['fallback']
+     *  - 'date':    date(col['format'], strtotime('+col[offset_days] days'))
+     *
+     * @param array $col Custom column definition from options['custom_columns'][N]
+     * @param array $orderData Order data array
+     * @param array $product Product data array (may be empty for per-order context)
+     * @return string
+     */
+    private function resolveCustomColumn(array $col, array $orderData, array $product): string
+    {
+        $type = $col['type'] ?? 'fixed';
+
+        return match ($type) {
+            'field' => (string)$this->getColumnValue($col['field'] ?? '', $orderData, $product),
+
+            'concat' => implode(
+                $col['separator'] ?? ' ',
+                array_map(
+                    fn(string $f) => (string)$this->getColumnValue($f, $orderData, $product),
+                    (array)($col['fields'] ?? [])
+                )
+            ),
+
+            'fallback' => (function () use ($col, $orderData, $product): string {
+                $primary = (string)$this->getColumnValue($col['primary'] ?? '', $orderData, $product);
+                if ($primary !== '') {
+                    return $primary;
+                }
+                return (string)$this->getColumnValue($col['fallback'] ?? '', $orderData, $product);
+            })(),
+
+            'date' => date(
+                $col['format'] ?? 'Y-m-d',
+                strtotime('+' . (int)($col['offset_days'] ?? 0) . ' days')
+            ),
+
+            default => (string)($col['value'] ?? ''), // 'fixed' and unknown types
+        };
+    }
+
+    /**
      * Build a single data row aligned to the selected columns.
      *
-     * Custom columns (__custom_N) emit the fixed value from options['custom_columns'][N]['value'].
+     * Custom columns (__custom_N) are resolved via resolveCustomColumn().
      *
      * @param array $orderData
      * @param array $product
@@ -246,7 +293,8 @@ abstract class AbstractExporter
             foreach ($options['columns'] as $columnKey) {
                 if (str_starts_with($columnKey, '__custom_')) {
                     $idx = (int)substr($columnKey, 9);
-                    $row[] = $customColumns[$idx]['value'] ?? '';
+                    $col = $customColumns[$idx] ?? [];
+                    $row[] = $this->resolveCustomColumn($col, $orderData, $product);
                 } elseif (isset($availableColumns[$columnKey])) {
                     $row[] = $this->getColumnValue($columnKey, $orderData, $product);
                 }
@@ -350,7 +398,8 @@ abstract class AbstractExporter
         foreach ($columns as $columnKey) {
             if (str_starts_with($columnKey, '__custom_')) {
                 $idx = (int)substr($columnKey, 9);
-                $row[] = $customColumns[$idx]['value'] ?? '';
+                $col = $customColumns[$idx] ?? [];
+                $row[] = $this->resolveCustomColumn($col, $orderData, []);
                 continue;
             }
 
