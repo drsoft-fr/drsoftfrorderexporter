@@ -81,6 +81,10 @@ enum ExportFieldEnum: string
     case PRODUCT_TOTAL_TAX_EXCL = 'product_total_tax_excl';
     case PRODUCT_TOTAL_TAX_INCL = 'product_total_tax_incl';
     case PRODUCT_TAX_RATE = 'product_tax_rate';
+    case PRODUCT_WEIGHT = 'product_weight';
+    case PRODUCT_WIDTH = 'product_width';
+    case PRODUCT_HEIGHT = 'product_height';
+    case PRODUCT_DEPTH = 'product_depth';
 
     // Carrier and payment fields
     case CARRIER_NAME = 'carrier_name';
@@ -92,6 +96,14 @@ enum ExportFieldEnum: string
     case TOTAL_SHIPPING_TAX_EXCL = 'total_shipping_tax_excl';
     case TOTAL_SHIPPING_TAX_INCL = 'total_shipping_tax_incl';
     case TOTAL_DISCOUNTS = 'total_discounts';
+
+    // Order-level computed fields (aggregated from products at data-fetch time)
+    case ORDER_TOTAL_QUANTITY = 'order_total_quantity';
+    case ORDER_TOTAL_WEIGHT = 'order_total_weight';
+    case ORDER_MAX_WEIGHT = 'order_max_weight';
+    case ORDER_MAX_HEIGHT = 'order_max_height';
+    case ORDER_MAX_WIDTH = 'order_max_width';
+    case ORDER_MAX_DEPTH = 'order_max_depth';
 
     /**
      * Get the human-readable label for this field
@@ -157,6 +169,12 @@ enum ExportFieldEnum: string
             self::PRODUCT_TOTAL_TAX_INCL => 'Product - Total (incl. tax)',
             self::PRODUCT_TAX_RATE => 'Product - Tax Rate',
 
+            // Product — dimensions & weight
+            self::PRODUCT_WEIGHT => 'Product - Weight (kg)',
+            self::PRODUCT_WIDTH  => 'Product - Width (cm)',
+            self::PRODUCT_HEIGHT => 'Product - Height (cm)',
+            self::PRODUCT_DEPTH  => 'Product - Depth (cm)',
+
             // Carrier and payment
             self::CARRIER_NAME => 'Carrier',
             self::PAYMENT_METHOD => 'Payment Method',
@@ -167,6 +185,14 @@ enum ExportFieldEnum: string
             self::TOTAL_SHIPPING_TAX_EXCL => 'Shipping Cost (excl. tax)',
             self::TOTAL_SHIPPING_TAX_INCL => 'Shipping Cost (incl. tax)',
             self::TOTAL_DISCOUNTS => 'Total Discounts',
+
+            // Order computed
+            self::ORDER_TOTAL_QUANTITY => 'Total Packages (qty)',
+            self::ORDER_TOTAL_WEIGHT   => 'Total Weight (kg)',
+            self::ORDER_MAX_WEIGHT     => 'Max Product Weight (kg)',
+            self::ORDER_MAX_HEIGHT     => 'Max Product Height (cm)',
+            self::ORDER_MAX_WIDTH      => 'Max Product Width (cm)',
+            self::ORDER_MAX_DEPTH      => 'Max Product Depth (cm)',
         };
     }
 
@@ -234,6 +260,12 @@ enum ExportFieldEnum: string
             self::PRODUCT_TOTAL_TAX_INCL => 'total_price_tax_incl',
             self::PRODUCT_TAX_RATE => 'tax_rate',
 
+            // Product — dimensions & weight
+            self::PRODUCT_WEIGHT => 'weight',
+            self::PRODUCT_WIDTH  => 'width',
+            self::PRODUCT_HEIGHT => 'height',
+            self::PRODUCT_DEPTH  => 'depth',
+
             // Carrier and payment
             self::CARRIER_NAME => 'name',
             self::PAYMENT_METHOD => 'payment',
@@ -244,6 +276,14 @@ enum ExportFieldEnum: string
             self::TOTAL_SHIPPING_TAX_EXCL => 'total_shipping_tax_excl',
             self::TOTAL_SHIPPING_TAX_INCL => 'total_shipping_tax_incl',
             self::TOTAL_DISCOUNTS => 'total_discounts',
+
+            // Order computed
+            self::ORDER_TOTAL_QUANTITY => 'total_quantity',
+            self::ORDER_TOTAL_WEIGHT   => 'total_weight',
+            self::ORDER_MAX_WEIGHT     => 'max_weight',
+            self::ORDER_MAX_HEIGHT     => 'max_height',
+            self::ORDER_MAX_WIDTH      => 'max_width',
+            self::ORDER_MAX_DEPTH      => 'max_depth',
         };
     }
 
@@ -303,7 +343,11 @@ enum ExportFieldEnum: string
             self::PRODUCT_PRICE_TAX_INCL,
             self::PRODUCT_TOTAL_TAX_EXCL,
             self::PRODUCT_TOTAL_TAX_INCL,
-            self::PRODUCT_TAX_RATE => 'product',
+            self::PRODUCT_TAX_RATE,
+            self::PRODUCT_WEIGHT,
+            self::PRODUCT_WIDTH,
+            self::PRODUCT_HEIGHT,
+            self::PRODUCT_DEPTH => 'product',
 
             self::CARRIER_NAME => 'carrier',
             self::PAYMENT_METHOD => 'payment',
@@ -313,6 +357,13 @@ enum ExportFieldEnum: string
             self::TOTAL_SHIPPING_TAX_EXCL,
             self::TOTAL_SHIPPING_TAX_INCL,
             self::TOTAL_DISCOUNTS => 'totals',
+
+            self::ORDER_TOTAL_QUANTITY,
+            self::ORDER_TOTAL_WEIGHT,
+            self::ORDER_MAX_WEIGHT,
+            self::ORDER_MAX_HEIGHT,
+            self::ORDER_MAX_WIDTH,
+            self::ORDER_MAX_DEPTH => 'order',
         };
     }
 

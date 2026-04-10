@@ -232,7 +232,9 @@ class DrSoftFrOrderExport
         }
 
         // Products — one batch query for all orders.
-        // All needed fields are stored directly on order_detail (snapshot at order time).
+        // product_weight is stored on order_detail (snapshot at order time).
+        // Dimensions (width, height, depth) are joined from ps_product / ps_product_attribute
+        // (current values — not historical, but no snapshot exists for these fields).
         $allProducts = $db->executeS('
             SELECT
                 od.id_order,
@@ -248,8 +250,14 @@ class DrSoftFrOrderExport
                 od.total_price_tax_incl,
                 od.reduction_percent,
                 od.reduction_amount,
-                od.tax_rate
+                od.tax_rate,
+                od.product_weight,
+                COALESCE(p.width, 0)  AS product_width,
+                COALESCE(p.height, 0) AS product_height,
+                COALESCE(p.depth, 0)  AS product_depth
             FROM `' . _DB_PREFIX_ . 'order_detail` od
+            LEFT JOIN `' . _DB_PREFIX_ . 'product` p
+                ON p.id_product = od.product_id
             WHERE od.id_order IN (' . $ids . ')
             ORDER BY od.id_order, od.id_order_detail'
         ) ?: [];
@@ -281,7 +289,32 @@ class DrSoftFrOrderExport
                     'reduction_percent'    => (string)($product['reduction_percent'] ?? '0'),
                     'reduction_amount'     => (string)($product['reduction_amount'] ?? '0'),
                     'tax_rate'             => (string)($product['tax_rate'] ?? '0'),
+                    'weight'               => (string)($product['product_weight'] ?? '0'),
+                    'width'                => (string)($product['product_width'] ?? '0'),
+                    'height'               => (string)($product['product_height'] ?? '0'),
+                    'depth'                => (string)($product['product_depth'] ?? '0'),
                 ];
+            }
+
+            // Compute order-level aggregates from product data
+            $totalQuantity = 0;
+            $totalWeight   = 0.0;
+            $maxWeight     = 0.0;
+            $maxHeight     = 0.0;
+            $maxWidth      = 0.0;
+            $maxDepth      = 0.0;
+            foreach ($productsData as $pd) {
+                $qty    = (int)$pd['quantity'];
+                $weight = (float)$pd['weight'];
+                $totalQuantity += $qty;
+                $totalWeight   += $weight * $qty;
+                if ($weight > $maxWeight) $maxWeight = $weight;
+                $h = (float)$pd['height'];
+                if ($h > $maxHeight) $maxHeight = $h;
+                $w = (float)$pd['width'];
+                if ($w > $maxWidth) $maxWidth = $w;
+                $d = (float)$pd['depth'];
+                if ($d > $maxDepth) $maxDepth = $d;
             }
 
             $ordersData[] = [
@@ -308,6 +341,13 @@ class DrSoftFrOrderExport
                     'gift_message'             => (string)($row['gift_message'] ?? ''),
                     'recyclable'               => (string)($row['recyclable'] ?? ''),
                     'note'                     => (string)($row['note'] ?? ''),
+                    // Computed from products
+                    'total_quantity'            => $totalQuantity,
+                    'total_weight'              => round($totalWeight, 3),
+                    'max_weight'                => round($maxWeight, 3),
+                    'max_height'                => round($maxHeight, 3),
+                    'max_width'                 => round($maxWidth, 3),
+                    'max_depth'                 => round($maxDepth, 3),
                 ],
                 'customer' => [
                     'id'        => (int)($row['id_customer'] ?? 0),

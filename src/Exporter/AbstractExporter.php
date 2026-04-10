@@ -55,6 +55,7 @@ abstract class AbstractExporter
     private const SUM_FLOAT_FIELDS = [
         ExportFieldEnum::PRODUCT_TOTAL_TAX_EXCL,
         ExportFieldEnum::PRODUCT_TOTAL_TAX_INCL,
+        ExportFieldEnum::PRODUCT_WEIGHT,
     ];
 
     /**
@@ -151,12 +152,26 @@ abstract class AbstractExporter
             ExportFieldEnum::CARRIER_NAME => $orderData['carrier']['name'],
             ExportFieldEnum::PAYMENT_METHOD => $orderData['order']['payment'],
 
+            // Product — dimensions & weight
+            ExportFieldEnum::PRODUCT_WEIGHT => number_format((float)$product['weight'], 3, '.', ''),
+            ExportFieldEnum::PRODUCT_WIDTH  => number_format((float)$product['width'], 2, '.', ''),
+            ExportFieldEnum::PRODUCT_HEIGHT => number_format((float)$product['height'], 2, '.', ''),
+            ExportFieldEnum::PRODUCT_DEPTH  => number_format((float)$product['depth'], 2, '.', ''),
+
             // Totals
             ExportFieldEnum::TOTAL_PAID_TAX_EXCL => number_format((float)$orderData['order']['total_paid_tax_excl'], 2, '.', ''),
             ExportFieldEnum::TOTAL_PAID_TAX_INCL => number_format((float)$orderData['order']['total_paid_tax_incl'], 2, '.', ''),
             ExportFieldEnum::TOTAL_SHIPPING_TAX_EXCL => number_format((float)$orderData['order']['total_shipping_tax_excl'], 2, '.', ''),
             ExportFieldEnum::TOTAL_SHIPPING_TAX_INCL => number_format((float)$orderData['order']['total_shipping_tax_incl'], 2, '.', ''),
             ExportFieldEnum::TOTAL_DISCOUNTS => number_format((float)$orderData['order']['total_discounts'], 2, '.', ''),
+
+            // Order-level computed fields
+            ExportFieldEnum::ORDER_TOTAL_QUANTITY => (int)($orderData['order']['total_quantity'] ?? 0),
+            ExportFieldEnum::ORDER_TOTAL_WEIGHT   => number_format((float)($orderData['order']['total_weight'] ?? 0), 3, '.', ''),
+            ExportFieldEnum::ORDER_MAX_WEIGHT     => number_format((float)($orderData['order']['max_weight'] ?? 0), 3, '.', ''),
+            ExportFieldEnum::ORDER_MAX_HEIGHT     => number_format((float)($orderData['order']['max_height'] ?? 0), 2, '.', ''),
+            ExportFieldEnum::ORDER_MAX_WIDTH      => number_format((float)($orderData['order']['max_width'] ?? 0), 2, '.', ''),
+            ExportFieldEnum::ORDER_MAX_DEPTH      => number_format((float)($orderData['order']['max_depth'] ?? 0), 2, '.', ''),
 
             default => '',
         };
